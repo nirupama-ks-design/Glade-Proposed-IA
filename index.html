@@ -1,0 +1,3671 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Version 2 contact driven IA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #F2F0EB;
+    min-height: 100vh;
+    padding: 36px 28px 80px;
+    color: #1A1A1A;
+  }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1320px;
+    margin: 0 auto 28px;
+  }
+  .logo-row { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 30px; height: 30px; background: linear-gradient(135deg,#6366F1,#8B5CF6); border-radius: 8px; display:flex; align-items:center; justify-content:center; font-weight:800; color:white; font-size:12px; }
+  .page-header h1 { font-size: 16px; font-weight: 700; letter-spacing:-0.3px; }
+  .hint { font-family: 'DM Mono', monospace; font-size: 10px; color: #999; background: #E8E5DF; padding: 5px 12px; border-radius: 20px; }
+
+  /* ---- GRID — 4 columns ---- */
+  .screen {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 160px 200px 220px 1fr;
+    grid-template-rows: auto auto;
+    gap: 10px;
+    align-items: start;
+  }
+
+  /* ---- ZONE ---- */
+  .zone {
+    background: white;
+    border-radius: 14px;
+    border: 1.5px solid #E8E5DF;
+    overflow: visible;
+    position: relative;
+  }
+
+  .zone-nav         { grid-column: 1; grid-row: 1 / 3; border-top: 3px solid #8B5CF6; }
+  .zone-contacts-list { grid-column: 2; grid-row: 1 / 3; border-top: 3px solid #F59E0B; }
+
+  /* Column 3 wrapper — holds CL pill + header + contact as flex children */
+  .zone-col3-wrap {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .zone-header-info { border-top: 3px solid #10B981; }
+  .zone-contact     { border-top: 3px solid #3B82F6; }
+
+  /* CL pill inside col3 wrapper — hidden by default */
+  .cl-pill-grid {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    border-radius: 10px;
+    animation: pillSlideDown 0.2s ease-out;
+  }
+  .cl-pill-grid.show { display: flex; }
+
+  .zone-header-block {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid #F0EDE8;
+  }
+  .zone-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 20px;
+    display: inline-block;
+    margin-bottom: 8px;
+  }
+  .zone-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .zone-desc  { font-size: 11.5px; color: #888; line-height: 1.5; }
+
+  .zone-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* ---- ROW ITEM ---- */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    line-height: 1.3;
+    position: relative;
+    cursor: default;
+  }
+  .row.clickable { cursor: pointer; transition: background 0.12s, box-shadow 0.12s; }
+  .row.clickable:hover { background: #F0EDE8; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .row.has-dropdown { padding-right: 28px; }
+
+  .row-icon { font-size: 13px; flex-shrink: 0; width: 18px; text-align: center; }
+  .row-text { flex: 1; }
+  .row-label { font-weight: 600; color: #222; }
+  .row-sublabel { font-size: 10.5px; color: #999; margin-top: 1px; }
+
+  .row-type { display: none; }
+
+  .chevron {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #BBB;
+    font-size: 10px;
+    transition: transform 0.2s;
+  }
+  .row.open .chevron { transform: translateY(-50%) rotate(180deg); color: #888; }
+
+  /* ---- DROPDOWN PANEL ---- */
+  .dropdown-panel {
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    border-radius: 10px;
+    padding: 8px;
+    margin-top: 4px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    position: relative;
+    z-index: 10;
+  }
+  .dropdown-panel.show { display: flex; }
+
+  .dd-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: #333;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    cursor: default;
+  }
+  .dd-item.dd-button {
+    background: #FFF8F0;
+    border-color: #FDE9CF;
+    color: #C2410C;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .dd-item.dd-button:hover { background: #FEF0E0; }
+  .dd-icon { font-size: 12px; flex-shrink: 0; }
+
+  /* nav items */
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    cursor: pointer;
+    transition: background 0.12s;
+    font-weight: 500;
+    color: #333;
+  }
+  .nav-item:hover { background: #F0EDE8; }
+  .nav-item.nav-active { background: #EDE9FF; border-color: #C4B5FD; color: #5B21B6; font-weight: 700; }
+  .nav-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+
+  /* divider */
+  .divider { height: 1px; background: #F0EDE8; margin: 4px 0; }
+
+  /* breadcrumb */
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8B8B8B;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: color 0.12s, background 0.12s;
+    margin-bottom: 2px;
+  }
+  .breadcrumb:hover { color: #6366F1; background: #F4F3F0; }
+  .breadcrumb-arrow { font-size: 12px; }
+
+  /* section wrap for dropdown rows */
+  .dropdown-wrap { display: flex; flex-direction: column; gap: 0; }
+
+  /* ---- DETAIL VIEW placeholder ---- */
+  .detail-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 480px;
+    color: #CCC;
+    gap: 10px;
+  }
+  .detail-placeholder-icon { font-size: 40px; opacity: 0.5; }
+  .detail-placeholder-text { font-size: 13px; font-weight: 600; color: #BBB; }
+  .detail-placeholder-sub { font-size: 11px; color: #D1D1D1; text-align: center; line-height: 1.5; max-width: 220px; }
+
+  /* ── Documents Section ── */
+  .doc-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s;
+    position: relative;
+  }
+  .doc-item:hover { background: #F0EDE8; }
+  .doc-item.open { background: #F0EDE8; border-color: #D6D1C9; }
+  .doc-item-icon { font-size: 15px; flex-shrink: 0; }
+  .doc-item-name { font-weight: 600; color: #222; flex: 1; }
+  .doc-item-chevron { color: #BBB; font-size: 10px; transition: transform 0.2s; flex-shrink: 0; }
+  .doc-item.open .doc-item-chevron { transform: rotate(180deg); color: #888; }
+
+  .doc-files-panel { display: none; flex-direction: column; gap: 4px; background: white; border: 1.5px solid #E8E5DF; border-radius: 9px; padding: 7px; margin-top: 3px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+  .doc-files-panel.show { display: flex; }
+  .doc-file-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; font-size: 11px; color: #444; background: #F8F7F4; border: 1px solid #EDE9E2; }
+  .doc-file-icon { font-size: 13px; flex-shrink: 0; }
+  .doc-file-name { flex: 1; font-weight: 500; color: #333; }
+  .doc-download-btn { flex-shrink: 0; font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; cursor: pointer; font-family: inherit; transition: background 0.1s; }
+  .doc-download-btn:hover { background: #E0E7FF; }
+
+  .doc-generate-card { margin-top: 10px; border-radius: 11px; border: 1.5px dashed #C7D2FE; background: #F5F3FF; padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background 0.12s; }
+  .doc-generate-card:hover { background: #EEF2FF; }
+  .doc-generate-icon { font-size: 22px; flex-shrink: 0; }
+  .doc-generate-title { font-size: 12px; font-weight: 700; color: #4338CA; margin-bottom: 2px; }
+  .doc-generate-sub { font-size: 10.5px; color: #818CF8; line-height: 1.4; }
+
+  /* ── Payment Method Card ── */
+  .pm-card { margin-top: 12px; border-radius: 11px; border: 1.5px solid #E8E5DF; background: #FAFAF9; padding: 13px 14px; }
+  .pm-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+  .pm-card-title { font-size: 12px; font-weight: 700; color: #222; display: flex; align-items: center; gap: 6px; }
+  .pm-card-title-icon { font-size: 14px; }
+  .pm-card-actions { display: flex; gap: 5px; }
+  .pm-card-btn { display: flex; align-items: center; gap: 4px; font-family: inherit; font-size: 10.5px; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer; transition: background 0.12s; border: 1px solid; }
+  .pm-card-btn.edit  { background: #F4F3F0; border-color: #E0DDD7; color: #555; }
+  .pm-card-btn.edit:hover  { background: #E8E5DF; color: #222; }
+  .pm-card-btn.delete { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+  .pm-card-btn.delete:hover { background: #FEE2E2; }
+  .pm-card-body { display: flex; flex-direction: column; gap: 6px; }
+  .pm-card-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #444; }
+  .pm-card-label { width: 90px; flex-shrink: 0; color: #AAA; font-size: 10.5px; }
+  .pm-card-value { font-weight: 500; color: #222; }
+  .pm-card-chip { font-size: 9.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #D1FAE5; color: #065F46; font-family: 'DM Mono', monospace; }
+
+
+  .chat-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+  .chat-header {
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid #EDE9E2;
+    flex-shrink: 0;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chat-msg {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 78%;
+  }
+  .chat-msg.outgoing { align-self: flex-end; align-items: flex-end; }
+  .chat-msg.incoming { align-self: flex-start; align-items: flex-start; }
+  .chat-msg-meta {
+    font-size: 10px;
+    color: #999;
+    font-weight: 500;
+  }
+  .chat-bubble {
+    padding: 8px 11px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #222;
+  }
+  .chat-msg.outgoing .chat-bubble {
+    background: #EEF2FF;
+    border: 1px solid #C7D2FE;
+    border-bottom-right-radius: 4px;
+    color: #1e1b4b;
+  }
+  .chat-msg.incoming .chat-bubble {
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-msg-time {
+    font-size: 9px;
+    color: #bbb;
+  }
+  .chat-divider {
+    text-align: center;
+    font-size: 10px;
+    color: #bbb;
+    margin: 4px 0;
+    position: relative;
+  }
+  .chat-divider::before, .chat-divider::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 30%;
+    height: 1px;
+    background: #EDE9E2;
+  }
+  .chat-divider::before { left: 0; }
+  .chat-divider::after { right: 0; }
+  .chat-input-area {
+    flex-shrink: 0;
+    padding: 10px 12px;
+    border-top: 1px solid #EDE9E2;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    background: #fff;
+  }
+  .chat-input {
+    flex: 1;
+    border: 1.5px solid #DDD9D2;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 12px;
+    color: #222;
+    resize: none;
+    outline: none;
+    font-family: inherit;
+    line-height: 1.4;
+    max-height: 80px;
+    transition: border-color 0.15s;
+  }
+  .chat-input:focus { border-color: #6366F1; }
+  .chat-send-btn {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #6366F1;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    transition: background 0.15s;
+  }
+  .chat-send-btn:hover { background: #4F46E5; }
+
+  .row.nav-active-row { background: #EEF2FF; border-color: #C7D2FE; }
+  .row.nav-active-row .row-label { color: #3730A3; }
+
+  /* ---- DETAIL VIEW CONTENT ---- */
+  .detail-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .detail-subheader {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #999;
+    padding: 0 0 8px;
+  }
+
+  /* Workflow row with status indicator */
+  .wf-row { display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 9px; font-size: 12px; background: #F8F7F4; border: 1px solid #EDE9E2; position: relative; cursor: pointer; transition: background 0.12s; }
+  .wf-row:hover { background: #F0EDE8; }
+  .wf-row.wf-selected { background: #EEF2FF; border-color: #C7D2FE; }
+  .wf-row .row-label { font-weight: 600; color: #222; }
+  .wf-row.wf-selected .row-label { color: #3730A3; }
+  .wf-row .chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #BBB; font-size: 10px; transition: transform 0.2s; }
+  .wf-row.open .chevron { transform: translateY(-50%) rotate(180deg); color: #888; }
+
+  /* Copy icon style */
+  .copy-icon { font-size: 11px; color: #BBB; cursor: pointer; transition: color 0.12s; margin-left: auto; flex-shrink: 0; }
+  .copy-icon:hover { color: #6366F1; }
+
+  /* ---- HOVER CONTEXT MENU (Notion-style) ---- */
+  .row-context-trigger {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: #999;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s, background 0.12s;
+  }
+  .zone-contact .row.clickable { padding-right: 32px; }
+  .zone-contact .row.clickable:hover .row-context-trigger { opacity: 1; }
+  .row-context-trigger:hover { background: #E8E5DF; color: #555; }
+
+  .wf-chat-btn {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    background: transparent;
+    border: 1.5px solid #C7C3BC;
+    cursor: pointer;
+    opacity: 0.8;
+    transition: opacity 0.12s, background 0.12s, border-color 0.12s;
+  }
+  .wf-chat-btn:hover { background: #E8E5DF; opacity: 1; border-color: #999; }
+
+  .wf-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+    margin-right: 20px;
+  }
+
+  .context-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 50;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+    min-width: 180px;
+  }
+  .context-menu.show { display: flex; flex-direction: column; gap: 2px; }
+
+  .ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+    transition: background 0.1s;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .ctx-item:hover { background: #F4F3F0; }
+  .ctx-icon { font-size: 13px; flex-shrink: 0; width: 18px; text-align: center; color: #888; }
+  .ctx-shortcut {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #BBB;
+    letter-spacing: 0.5px;
+  }
+  .ctx-divider { height: 1px; background: #F0EDE8; margin: 3px 0; }
+
+  /* ---- SIDE PEEK ---- */
+  .zone-detail-wrap {
+    grid-column: 4;
+    grid-row: 1 / 3;
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .zone-detail { flex: 1; min-width: 0; }
+  .zone-detail-peek {
+    flex: 0 0 340px;
+    background: white;
+    border-radius: 14px;
+    border: 1.5px solid #E8E5DF;
+    border-top: 3px solid #F97316;
+    overflow: visible;
+    position: relative;
+    display: none;
+    animation: peekSlideIn 0.2s ease-out;
+  }
+  .zone-detail-peek.show { display: block; }
+
+  @keyframes peekSlideIn {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .peek-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #999;
+    background: #F4F3F0;
+    border: 1px solid #E8E5DF;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    z-index: 5;
+  }
+  .peek-close-btn:hover { background: #E8E5DF; color: #555; }
+
+  /* ---- COLLAPSE / PILL ---- */
+  .collapse-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #999;
+    background: #F4F3F0;
+    border: 1px solid #E8E5DF;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    z-index: 5;
+  }
+  .collapse-btn:hover { background: #E8E5DF; color: #555; }
+
+  /* Shared pill style */
+  .pill {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    border-radius: 10px;
+    animation: pillSlideDown 0.2s ease-out;
+    min-width: 0;
+  }
+  .pill.show { display: flex; }
+
+  @keyframes pillSlideDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .pill-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .pill-dot-amber  { background: #F59E0B; }
+  .pill-dot-green  { background: #10B981; }
+  .pill-dot-blue   { background: #3B82F6; }
+
+  .pill-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #555;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .pill-label span { color: #3730A3; font-weight: 700; }
+
+  .pill-expand-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    color: #6366F1;
+    background: #EEF2FF;
+    border: 1px solid #C7D2FE;
+    cursor: pointer;
+    transition: background 0.12s;
+    flex-shrink: 0;
+  }
+  .pill-expand-icon:hover { background: #E0E7FF; }
+
+  /* Pills row above detail view (for contact menu pill, or both pills) */
+  .pills-row {
+    display: none;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .pills-row.show { display: flex; }
+  .pills-row .pill { flex: 1; min-width: 0; }
+
+  /* ---- Collapse: Contact Header+Info only ---- */
+  .screen.collapsed .zone-col3-wrap { display: none; }
+  .screen.collapsed { grid-template-columns: 160px 200px 1fr; }
+  .screen.collapsed .zone-detail-wrap { grid-column: 3; }
+
+  /* ---- Collapse: Contacts List only ---- */
+  .screen.cl-collapsed .zone-contacts-list { display: none; }
+  .screen.cl-collapsed { grid-template-columns: 160px 220px 1fr; }
+  .screen.cl-collapsed .zone-col3-wrap { grid-column: 2; }
+  .screen.cl-collapsed .zone-detail-wrap { grid-column: 3; }
+
+  /* ---- Collapse: Both ---- */
+  .screen.cl-collapsed.collapsed { grid-template-columns: 160px 1fr; }
+  .screen.cl-collapsed.collapsed .zone-contacts-list { display: none; }
+  .screen.cl-collapsed.collapsed .zone-col3-wrap { display: none; }
+  .screen.cl-collapsed.collapsed .zone-detail-wrap { grid-column: 2; }
+
+  /* ── Workflows Mode ── */
+  .zone-workflows-view {
+    grid-column: 2 / 5;
+    grid-row: 1 / 3;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    border-top: 3px solid #8B5CF6;
+  }
+  .screen.workflows-mode .zone-workflows-view   { display: flex; }
+  .screen.workflows-mode .zone-contacts-list    { display: none; }
+  .screen.workflows-mode .zone-col3-wrap        { display: none; }
+  .screen.workflows-mode .zone-detail-wrap      { display: none; }
+
+  .wfr-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #EDE9E2; background: #FAFAF9; flex-shrink: 0; }
+  .wfr-search-wrap { flex: 1; display: flex; align-items: center; gap: 6px; background: white; border: 1px solid #E0DDD7; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  .wfr-search-input { border: none; outline: none; background: transparent; font-family: inherit; font-size: 12px; color: #333; width: 100%; }
+  .wfr-search-input::placeholder { color: #CCC; }
+
+  .wfr-table-wrap { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  .wfr-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .wfr-table thead th { text-align: left; font-size: 10.5px; font-weight: 700; color: #999; padding: 0 10px 8px; letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 1px solid #E8E5DF; white-space: nowrap; }
+  .wfr-table tbody tr { cursor: pointer; transition: background 0.1s; border-bottom: 1px solid #F4F3F0; }
+  .wfr-table tbody tr:hover { background: #F8F7F4; }
+  .wfr-table tbody td { padding: 10px 10px; color: #333; vertical-align: middle; }
+  .wfr-badge { display: inline-flex; align-items: center; font-size: 9.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; font-family: 'DM Mono', monospace; white-space: nowrap; }
+  .wfr-badge-active   { background: #EEF2FF; color: #4338CA; }
+  .wfr-badge-complete { background: #D1FAE5; color: #065F46; }
+  .wfr-badge-pending  { background: #FEF3C7; color: #92400E; }
+  .wfr-badge-stalled  { background: #FEE2E2; color: #991B1B; }
+  .wfr-contact-chip { display: inline-flex; align-items: center; gap: 5px; background: #F4F3F0; border: 1px solid #E8E5DF; border-radius: 20px; padding: 2px 8px 2px 4px; font-size: 10.5px; color: #444; font-weight: 500; }
+  .wfr-avatar { width: 18px; height: 18px; border-radius: 50%; background: #DDD6FE; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #6D28D9; flex-shrink: 0; }
+  .wfr-progress-bar-wrap { width: 80px; background: #E8E5DF; border-radius: 4px; height: 5px; display: inline-block; vertical-align: middle; }
+  .wfr-progress-bar-fill { height: 5px; border-radius: 4px; background: #6366F1; }
+  .wfr-progress-label { font-size: 10px; color: #999; margin-left: 6px; vertical-align: middle; }
+
+  /* ---- CONTACTS LIST ---- */
+  .cl-add-contact-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: #6366F1;
+    background: #EEF2FF;
+    border: 1.5px solid #C7D2FE;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .cl-add-contact-btn:hover { background: #E0E7FF; }
+
+  .cl-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #6366F1;
+    background: #EEF2FF;
+    border: 1px solid #C7D2FE;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s;
+  }
+  .cl-action-btn:hover { background: #E0E7FF; }
+
+  .cl-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    font-size: 12px;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    color: #999;
+    cursor: text;
+    transition: border-color 0.15s;
+  }
+  .cl-search-bar:hover { border-color: #D1CEC7; }
+  .cl-search-bar:focus-within { border-color: #8B5CF6; box-shadow: 0 0 0 2px rgba(139,92,246,0.1); }
+  .cl-search-input {
+    border: none;
+    outline: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11.5px;
+    flex: 1;
+    min-width: 0;
+    color: #333;
+    background: transparent;
+  }
+  .cl-search-input::placeholder { color: #BBB; }
+  .cl-search-icon { font-size: 12px; flex-shrink: 0; color: #BBB; }
+  .cl-filter-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #999;
+    background: #F4F3F0;
+    border: 1px solid #E8E5DF;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s, color 0.12s;
+    position: relative;
+  }
+  .cl-filter-btn:hover { background: #E8E5DF; color: #555; }
+  .cl-filter-btn.active { background: #EEF2FF; border-color: #C7D2FE; color: #6366F1; }
+
+  /* ---- FILTER DROPDOWN ---- */
+  .cl-filter-wrap { position: relative; }
+  .cl-filter-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: -8px;
+    z-index: 50;
+    background: white;
+    border-radius: 12px;
+    border: 1.5px solid #E8E5DF;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+    overflow: hidden;
+    width: 340px;
+    animation: filterSlideDown 0.15s ease-out;
+  }
+  .cl-filter-dropdown.show { display: flex; flex-direction: column; }
+
+  @keyframes filterSlideDown {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .cl-filter-body { display: flex; min-height: 200px; }
+
+  /* Left panel — categories */
+  .cl-filter-cats {
+    flex: 0 0 150px;
+    border-right: 1px solid #E8E5DF;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    background: #FAFAF9;
+  }
+  .cl-filter-cat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #333;
+    cursor: pointer;
+    transition: background 0.1s;
+    border-left: 3px solid transparent;
+  }
+  .cl-filter-cat:hover { background: #F0EDE8; }
+  .cl-filter-cat.active {
+    background: white;
+    border-left-color: #6366F1;
+    color: #111;
+  }
+  .cl-filter-cat-arrow { font-size: 9px; color: #BBB; }
+  .cl-filter-cat.active .cl-filter-cat-arrow { color: #6366F1; }
+
+  /* Right panel — options */
+  .cl-filter-opts {
+    flex: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cl-filter-opts-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: #6366F1;
+    margin-bottom: 8px;
+    letter-spacing: 0.3px;
+  }
+  .cl-filter-opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    color: #333;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .cl-filter-opt:hover { background: #F8F7F4; }
+
+  .cl-filter-radio {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #D1CEC7;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.12s;
+  }
+  .cl-filter-opt.selected .cl-filter-radio {
+    border-color: #6366F1;
+  }
+  .cl-filter-radio-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 0.12s;
+  }
+  .cl-filter-opt.selected .cl-filter-radio-dot {
+    background: #6366F1;
+  }
+
+  /* Footer */
+  .cl-filter-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-top: 1px solid #E8E5DF;
+    background: #FAFAF9;
+  }
+  .cl-filter-clear {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1.5px solid #E8E5DF;
+    background: white;
+    transition: background 0.1s;
+  }
+  .cl-filter-clear:hover { background: #F0EDE8; }
+  .cl-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 700;
+    color: white;
+    background: #6366F1;
+    padding: 0 5px;
+  }
+  .cl-filter-search-btn {
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: white;
+    background: #6366F1;
+    border: none;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .cl-filter-search-btn:hover { background: #4F46E5; }
+
+  .cl-section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #AAA;
+    padding: 6px 4px 2px;
+  }
+
+  .cl-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    cursor: pointer;
+    transition: background 0.12s, box-shadow 0.12s;
+    position: relative;
+    padding-right: 28px;
+  }
+  .cl-item:hover { background: #F0EDE8; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .cl-item.cl-active { background: #FEF3C7; border-color: #FDE68A; }
+  .cl-item .row-icon { font-size: 13px; flex-shrink: 0; width: 18px; text-align: center; }
+  .cl-item .row-label { font-weight: 600; color: #222; }
+  .cl-item .chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #BBB; font-size: 10px; transition: transform 0.2s; }
+  .cl-item.open .chevron { transform: translateY(-50%) rotate(180deg); color: #888; }
+
+  .cl-dropdown {
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 8px;
+    margin-top: 2px;
+    background: white;
+    border: 1.5px solid #E8E5DF;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  }
+  .cl-dropdown.show { display: flex; }
+
+  .cl-client {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: #333;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .cl-client:hover { background: #EDE9FF; border-color: #C4B5FD; }
+  .cl-client.cl-client-active { background: #EDE9FF; border-color: #C4B5FD; font-weight: 600; color: #5B21B6; }
+  .cl-client-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #E0E7FF, #C7D2FE);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #4338CA;
+    flex-shrink: 0;
+  }
+  .cl-client-count {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #BBB;
+    background: #F0EDE8;
+    padding: 2px 7px;
+    border-radius: 10px;
+  }
+
+  /* ---- VIEW TOGGLE (Contacts / Companies) ---- */
+  .cl-view-toggle {
+    display: flex;
+    align-items: center;
+    background: #F0EDE8;
+    border-radius: 9px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .cl-toggle-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #888;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    font-family: 'DM Sans', sans-serif;
+    white-space: nowrap;
+  }
+  .cl-toggle-btn.active {
+    background: white;
+    color: #1A1A1A;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1), 0 0 0 1px #E8E5DF;
+  }
+  .cl-toggle-btn:hover:not(.active) { color: #555; }
+
+  /* Company list entries */
+  .cl-company {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: #333;
+    background: #F8F7F4;
+    border: 1px solid #EDE9E2;
+    cursor: pointer;
+    transition: background 0.12s;
+    position: relative;
+  }
+  .cl-company:hover { background: #F0EDE8; }
+  .cl-company.open { background: #FFF8F0; border-color: #FDE9CF; }
+  .cl-company-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #92400E;
+    flex-shrink: 0;
+  }
+  .cl-company-info { flex: 1; min-width: 0; }
+  .cl-company-name { font-weight: 600; color: #222; line-height: 1.2; }
+  .cl-company-meta { font-size: 10px; color: #AAA; margin-top: 1px; }
+  .cl-company .chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #BBB; font-size: 10px; transition: transform 0.2s; }
+  .cl-company.open .chevron { transform: translateY(-50%) rotate(180deg); color: #888; }
+
+  /* Contacts nested inside company */
+  .cl-company-contacts {
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 8px;
+    margin-top: 3px;
+    background: white;
+    border: 1.5px solid #FDE9CF;
+    border-radius: 9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  .cl-company-contacts.show { display: flex; }
+
+  .cl-company-contact-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #333;
+    background: #FFF8F0;
+    border: 1px solid #FDE9CF;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .cl-company-contact-item:hover { background: #FFEDD5; }
+  .cl-company-contact-item.cl-client-active { background: #EDE9FF; border-color: #C4B5FD; font-weight: 600; color: #5B21B6; }
+
+  .cl-company-contact-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #E0E7FF, #C7D2FE);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    font-weight: 700;
+    color: #4338CA;
+    flex-shrink: 0;
+  }
+
+  .cl-company-contact-wf {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    color: #BBB;
+    background: #F0EDE8;
+    padding: 1px 6px;
+    border-radius: 8px;
+  }
+
+  .cl-pagination {
+    text-align: center;
+    font-size: 10.5px;
+    color: #C0BCB5;
+    padding: 8px 4px 2px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.3px;
+  }
+  .cl-companies-view { display: none; flex-direction: column; gap: 6px; }
+  .cl-contacts-view.hidden { display: none; }
+  .cl-companies-view.visible { display: flex; }
+
+  /* ---- INVOICE DETAIL VIEW ---- */
+  .inv-progress-wrap { padding: 10px 12px; background: #FAFAF9; border: 1px solid #EDE9E2; border-radius: 9px; }
+  .inv-progress-label { font-size: 10.5px; color: #888; margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; }
+  .inv-progress-label strong { color: #1A1A1A; font-weight: 700; font-size: 12px; }
+  .inv-progress-track { height: 5px; border-radius: 10px; background: #E8E5DF; overflow: hidden; }
+  .inv-progress-fill { height: 100%; border-radius: 10px; background: linear-gradient(90deg, #F59E0B, #EF4444); width: 72%; }
+
+  .inv-search-wrap { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 9px; background: white; border: 1.5px solid #E8E5DF; transition: border-color 0.15s; }
+  .inv-search-wrap:focus-within { border-color: #8B5CF6; box-shadow: 0 0 0 2px rgba(139,92,246,0.1); }
+  .inv-search-input { border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: 11.5px; flex: 1; min-width: 0; color: #333; background: transparent; }
+  .inv-search-input::placeholder { color: #BBB; }
+
+  .inv-filter-wrap { position: relative; }
+  .inv-filter-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; font-size: 11px; color: #999; background: #F4F3F0; border: 1px solid #E8E5DF; cursor: pointer; flex-shrink: 0; transition: background 0.12s; }
+  .inv-filter-btn:hover { background: #E8E5DF; color: #555; }
+  .inv-filter-btn.active { background: #EEF2FF; border-color: #C7D2FE; color: #6366F1; }
+
+  .inv-filter-dropdown { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 200; background: white; border-radius: 12px; border: 1.5px solid #E8E5DF; box-shadow: 0 8px 30px rgba(0,0,0,0.14); overflow: hidden; width: 340px; }
+  .inv-filter-dropdown.show { display: flex; flex-direction: column; }
+  .inv-filter-body { display: flex; min-height: 200px; }
+  .inv-filter-cats { flex: 0 0 130px; border-right: 1px solid #E8E5DF; display: flex; flex-direction: column; padding: 6px 0; background: #FAFAF9; }
+  .inv-filter-cat { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 11.5px; font-weight: 500; color: #555; cursor: pointer; transition: background 0.1s; }
+  .inv-filter-cat:hover { background: #F0EDE8; }
+  .inv-filter-cat.active { background: #EEF2FF; color: #4338CA; font-weight: 700; }
+  .inv-filter-cat-arrow { color: #CCC; font-size: 11px; }
+  .inv-filter-opts { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+  .inv-filter-opt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 7px; font-size: 11px; color: #444; cursor: pointer; background: #F8F7F4; border: 1px solid #EDE9E2; transition: background 0.1s; }
+  .inv-filter-opt:hover { background: #EEF2FF; border-color: #C7D2FE; color: #4338CA; }
+  .inv-filter-opt.selected { background: #EEF2FF; border-color: #C7D2FE; color: #4338CA; font-weight: 700; }
+  .inv-filter-opt-check { margin-left: auto; font-size: 10px; color: #6366F1; display: none; }
+  .inv-filter-opt.selected .inv-filter-opt-check { display: block; }
+
+  .inv-cal-wrap { padding: 8px; flex: 1; }
+  .inv-cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; }
+  .inv-cal-nav { width: 22px; height: 22px; border-radius: 5px; border: 1px solid #E8E5DF; background: #F8F7F4; display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; color: #888; }
+  .inv-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .inv-cal-day-head { font-family: 'DM Mono', monospace; font-size: 8.5px; color: #BBB; text-align: center; padding: 3px 0; }
+  .inv-cal-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 10px; border-radius: 5px; cursor: pointer; color: #555; transition: background 0.1s; }
+  .inv-cal-day:hover { background: #EEF2FF; color: #4338CA; }
+  .inv-cal-day.today { background: #6366F1; color: white; font-weight: 700; }
+  .inv-cal-day.other-month { color: #DDD; }
+
+  .inv-filter-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid #E8E5DF; background: #FAFAF9; }
+  .inv-filter-clear { font-size: 11px; color: #999; cursor: pointer; }
+  .inv-filter-clear:hover { color: #555; }
+  .inv-filter-search-btn { font-family: 'DM Sans', sans-serif; font-size: 11.5px; font-weight: 700; padding: 5px 14px; border-radius: 7px; background: #6366F1; color: white; border: none; cursor: pointer; }
+  .inv-filter-search-btn:hover { background: #4F46E5; }
+
+  .inv-row { display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 9px; font-size: 12px; background: #F8F7F4; border: 1px solid #EDE9E2; cursor: pointer; position: relative; transition: background 0.12s; }
+  .inv-row:hover { background: #F0EDE8; }
+  .inv-row.open { background: #FFF8F0; border-color: #FDE9CF; }
+  .inv-row-icon { font-size: 13px; flex-shrink: 0; }
+  .inv-row-info { flex: 1; min-width: 0; }
+  .inv-row-label { font-weight: 600; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv-row-sub { font-size: 10px; color: #AAA; margin-top: 1px; }
+  .inv-status { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 8px; white-space: nowrap; font-family: 'DM Mono', monospace; flex-shrink: 0; }
+  .inv-row-chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #BBB; font-size: 10px; transition: transform 0.2s; }
+  .inv-row.open .inv-row-chevron { transform: translateY(-50%) rotate(180deg); }
+  .inv-status-unpaid   { background: #FEF3C7; color: #92400E; }
+  .inv-status-paid     { background: #D1FAE5; color: #065F46; }
+  .inv-status-progress { background: #EEF2FF; color: #4338CA; }
+  .inv-status-failed   { background: #FEE2E2; color: #991B1B; }
+  .inv-status-voided   { background: #F3F4F6; color: #6B7280; }
+
+  .inv-detail-panel { display: none; flex-direction: column; gap: 3px; background: white; border: 1.5px solid #FDE9CF; border-radius: 9px; padding: 8px; margin-top: 3px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+  .inv-detail-panel.show { display: flex; }
+  .inv-detail-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 6px; font-size: 11px; color: #444; background: #FFFBF7; border: 1px solid #FDE9CF; }
+  .inv-detail-label { color: #AAA; width: 95px; flex-shrink: 0; font-size: 10.5px; }
+  .inv-detail-action { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #6366F1; background: #EEF2FF; border: 1px solid #C7D2FE; cursor: pointer; transition: background 0.1s; }
+  .inv-detail-action:hover { background: #E0E7FF; }
+
+
+  /* Date range calendar */
+  .inv-filter-dropdown.date-mode { width: 320px; }
+  .inv-cal-quick { display: flex; gap: 4px; padding: 8px 8px 0; }
+  .inv-cal-quick-btn {
+    flex: 1; font-family: 'DM Sans', sans-serif; font-size: 10.5px; font-weight: 600;
+    padding: 4px 0; border-radius: 6px; border: 1px solid #E8E5DF;
+    background: #F8F7F4; color: #666; cursor: pointer; transition: background 0.1s, color 0.1s, border-color 0.1s;
+  }
+  .inv-cal-quick-btn:hover { background: #EEF2FF; border-color: #C7D2FE; color: #4338CA; }
+  .inv-cal-quick-btn.active { background: #6366F1; border-color: #6366F1; color: white; }
+
+  .inv-cal-day.in-range { background: #EEF2FF; color: #4338CA; border-radius: 0; }
+  .inv-cal-day.range-start { background: #6366F1 !important; color: white !important; border-radius: 5px 0 0 5px; }
+  .inv-cal-day.range-end   { background: #6366F1 !important; color: white !important; border-radius: 0 5px 5px 0; }
+  .inv-cal-day.range-start.range-end { border-radius: 5px; }
+  .inv-cal-range-label {
+    text-align: center; font-size: 10px; color: #888; padding: 4px 8px 0;
+    font-family: 'DM Mono', monospace; min-height: 16px;
+  }
+
+  /* Tooltip */
+  .has-tooltip { position: relative; }
+  .has-tooltip .row-tooltip {
+    display: none;
+    position: absolute;
+    left: 100%; top: 50%; transform: translateY(-50%);
+    margin-left: 10px;
+    background: #1A1A1A; color: #F5F5F4;
+    font-size: 10.5px; line-height: 1.5;
+    padding: 8px 11px; border-radius: 8px;
+    width: 220px; z-index: 300;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.22);
+    pointer-events: none;
+    font-style: italic;
+  }
+  .has-tooltip .row-tooltip::before {
+    content: '';
+    position: absolute; right: 100%; top: 50%; transform: translateY(-50%);
+    border: 5px solid transparent;
+    border-right-color: #1A1A1A;
+  }
+  .has-tooltip:hover .row-tooltip { display: block; }
+
+  /* Timeline add button */
+  .timeline-add-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 10px; margin-top: 4px;
+    border-radius: 7px; font-size: 11px; font-weight: 600;
+    color: #6366F1; background: #EEF2FF; border: 1px solid #C7D2FE;
+    cursor: pointer; width: 100%; transition: background 0.1s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .timeline-add-btn:hover { background: #E0E7FF; }
+
+  /* Settings danger item */
+  .dd-item.dd-danger { color: #DC2626; }
+  .dd-item.dd-danger:hover { background: #FEE2E2; }
+
+  /* Tag row */
+  .tag-chip { display: inline-block; font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #F3F4F6; color: #6B7280; border: 1px solid #E5E7EB; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tag-row-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; padding-left: 26px; }
+
+
+  /* Nested task dropdowns inside workflow panels */
+  .wf-task-group { margin-bottom: 3px; }
+  .wf-task-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 7px;
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    transition: background 0.12s; user-select: none;
+  }
+  .wf-task-header:hover { background: rgba(0,0,0,0.04); }
+  .wf-task-header .wf-task-chevron { margin-left: auto; font-size: 9px; color: #BBB; transition: transform 0.2s; }
+  .wf-task-header.open .wf-task-chevron { transform: rotate(180deg); }
+  .wf-task-items {
+    display: none; flex-direction: column; gap: 4px;
+    padding: 4px 0 4px 20px;
+  }
+  .wf-task-items.show { display: flex; }
+  .wf-task-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 8px; font-size: 11.5px;
+    background: white; border: 1px solid #EDE9E2; color: #333;
+    cursor: pointer; transition: background 0.1s, border-color 0.1s;
+  }
+  .wf-task-item:hover { background: #F0EDE8; border-color: #D9D4CB; }
+  .wf-task-item-icon { font-size: 13px; flex-shrink: 0; }
+  .wf-task-add {
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+    color: #D97706; background: #FFFBEB; border: 1px solid #FDE68A;
+    cursor: pointer; transition: background 0.1s;
+    font-family: 'DM Sans', sans-serif; width: 100%;
+  }
+  .wf-task-add:hover { background: #FEF3C7; }
+
+
+  /* ── Workflows view toggle ── */
+  .wfr-view-toggle { display: flex; gap: 0; background: #F4F3F0; border: 1px solid #E0DDD7; border-radius: 8px; padding: 3px; margin: 10px 16px 0; align-self: flex-start; flex-shrink: 0; }
+  .wfr-toggle-btn { font-family: 'DM Sans', sans-serif; font-size: 11.5px; font-weight: 600; padding: 5px 14px; border-radius: 6px; border: none; background: transparent; color: #888; cursor: pointer; transition: all 0.15s; }
+  .wfr-toggle-btn.active { background: white; color: #222; box-shadow: 0 1px 4px rgba(0,0,0,0.10); }
+
+  /* ── Task view cards ── */
+  /* ── Task view light table ── */
+  .wfr-task-wrap { flex: 1; overflow-y: auto; padding-top: 14px; }
+  .wfr-task-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .wfr-task-table thead th { text-align: left; font-size: 10.5px; font-weight: 700; color: #999; padding: 0 14px 8px; letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 1px solid #E8E5DF; white-space: nowrap; }
+  .wfr-task-table tbody tr { cursor: pointer; transition: background 0.1s; border-bottom: 1px solid #F4F3F0; }
+  .wfr-task-table tbody tr:hover { background: #F8F7F4; }
+  .wfr-task-table tbody td { padding: 10px 14px; color: #333; vertical-align: middle; }
+  /* Task type icon */
+  .tvt-icon { width: 26px; height: 26px; border-radius: 6px; background: #EEF2FF; display: inline-flex; align-items: center; justify-content: center; color: #6366F1; font-size: 12px; flex-shrink: 0; }
+  /* Contact cell */
+  .tvt-contact { display: flex; align-items: center; gap: 8px; }
+  .tvt-avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; flex-shrink: 0; border: 2px solid white; }
+  .tvt-contact-name { font-size: 11.5px; color: #333; }
+  /* Status badges — reuse wfr-badge palette */
+  .tvt-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; font-family: 'DM Mono', monospace; white-space: nowrap; }
+  .tvt-badge-progress  { background: #EEF2FF; color: #4338CA; }
+  .tvt-badge-complete  { background: #D1FAE5; color: #065F46; }
+  .tvt-badge-stalled   { background: #FEE2E2; color: #991B1B; }
+  /* Assignee stack */
+  .tvt-assignees { display: flex; }
+  .tvt-assignee { width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5px; font-weight: 700; flex-shrink: 0; }
+  /* Actions button */
+  .tvt-actions-btn { width: 28px; height: 28px; background: transparent; border: 1px solid #E0DDD7; border-radius: 7px; color: #888; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.1s; }
+  .tvt-actions-btn:hover { background: #F4F3F0; }
+
+  /* ── Customise Columns dropdown ── */
+  .cc-dropdown-wrap { position: relative; display: inline-block; }
+  .cc-dropdown { display: none; position: absolute; top: calc(100% + 6px); right: 0; width: 300px; max-height: 520px; background: white; border: 1px solid #E0DDD7; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.13); z-index: 200; flex-direction: column; overflow: hidden; }
+  .cc-dropdown.show { display: flex; }
+  .cc-dropdown-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; border-bottom: 1px solid #F0EDE8; flex-shrink: 0; }
+  .cc-modal-title { font-size: 13.5px; font-weight: 700; color: #111; }
+  .cc-close-btn { width: 24px; height: 24px; border-radius: 50%; border: none; background: #F4F3F0; color: #666; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.1s; }
+  .cc-close-btn:hover { background: #E8E5DF; color: #222; }
+  .cc-modal-body { overflow-y: auto; padding: 12px 16px; flex: 1; }
+  .cc-section-label { font-size: 10.5px; color: #AAA; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; margin-top: 2px; }
+  .cc-divider { border: none; border-top: 1px solid #EEEBE5; margin: 10px 0; }
+  .cc-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .cc-row-name { flex: 1; font-size: 12.5px; color: #222; font-weight: 400; }
+  .cc-drag-handle { color: #CCC; font-size: 13px; cursor: grab; letter-spacing: -1px; flex-shrink: 0; }
+  .cc-drag-handle:hover { color: #999; }
+  /* Toggle switch */
+  .cc-toggle { position: relative; width: 36px; height: 22px; flex-shrink: 0; }
+  .cc-toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .cc-toggle-track { position: absolute; inset: 0; border-radius: 11px; background: #D1D5DB; cursor: pointer; transition: background 0.2s; }
+  .cc-toggle input:checked + .cc-toggle-track { background: #4F83F8; }
+  .cc-toggle-thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: transform 0.2s; pointer-events: none; }
+  .cc-toggle input:checked ~ .cc-toggle-thumb { transform: translateX(14px); }
+
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="logo-row">
+    <div class="logo">G</div>
+    <h1>Version 2 contact driven IA</h1>
+  </div>
+  <div class="hint">Nav → Contacts List → Contact Header + Contact Info (stacked) → Detail View</div>
+</div>
+
+<div class="screen cl-collapsed">
+
+  <!-- ═══ ZONE 1: NAV BAR (unchanged) ═══ -->
+  <div class="zone zone-nav">
+    <div class="zone-header-block">
+      <div class="zone-tag" style="background:#EDE9FF;color:#7C3AED;">Navigation</div>
+      <div class="zone-title">Main Nav Bar</div>
+      <div class="zone-desc">Persistent on every page. Switches between core product sections.</div>
+    </div>
+    <div class="zone-body">
+      <div class="nav-item"><span class="nav-icon">🏠</span>Home</div>
+      <div class="nav-item"><span class="nav-icon">📬</span>Inbox</div>
+      <div class="nav-item"><span class="nav-icon">💬</span>Support Chats</div>
+      <div class="nav-item nav-active" id="nav-contacts" onclick="switchNavSection('contacts')"><span class="nav-icon">👥</span>Contacts</div>
+      <div class="nav-item" id="nav-workflows" onclick="switchNavSection('workflows')"><span class="nav-icon">🔀</span>Workflows</div>
+      <div class="nav-item"><span class="nav-icon">📄</span>Documents</div>
+      <div class="nav-item"><span class="nav-icon">💰</span>Payments</div>
+      <div class="nav-item"><span class="nav-icon">📅</span>Bookings</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Workflow Reporting</div>
+    </div>
+  </div>
+
+
+  <!-- ═══ WORKFLOWS REVIEW VIEW ═══ -->
+  <div class="zone zone-workflows-view">
+    <div class="zone-header-block">
+      <div class="zone-tag" style="background:#EDE9FF;color:#7C3AED;">Workflows</div>
+      <div class="zone-title">Workflows Review</div>
+      <div class="zone-desc">Review and manage all active workflows across contacts.</div>
+    </div>
+
+    <!-- View Toggle -->
+    <div class="wfr-view-toggle">
+      <button class="wfr-toggle-btn active" id="wfr-btn-table" onclick="switchWfrView('table')">Table view</button>
+      <button class="wfr-toggle-btn" id="wfr-btn-task" onclick="switchWfrView('task')">Task view</button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="wfr-toolbar">
+      <div class="wfr-search-wrap">
+        <span style="color:#CCC;font-size:12px;flex-shrink:0;">&#128269;</span>
+        <input class="wfr-search-input" placeholder="Search workflows&#8230;" />
+      </div>
+      <button class="cl-action-btn">&#9881; Filter</button>
+      <div class="cc-dropdown-wrap">
+        <button class="cl-action-btn" onclick="toggleCustomiseColumns(event)">&#8803; Customise Columns</button>
+        <div class="cc-dropdown" id="cc-dropdown">
+          <div class="cc-dropdown-header">
+            <span class="cc-modal-title">Customise Columns</span>
+            <button class="cc-close-btn" onclick="closeCustomiseColumns()">&#10005;</button>
+          </div>
+          <div class="cc-modal-body">
+            <div class="cc-section-label">Shown</div>
+            <div id="cc-shown-list">
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Contact</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Workflow Title</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Workflow Status</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Initiated by</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Balance Amount</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" checked onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Notes</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+            </div>
+            <hr class="cc-divider">
+            <div class="cc-section-label">Hidden</div>
+            <div id="cc-hidden-list">
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Context</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Paid in full date</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Progress</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Pending Client Tasks</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+              <div class="cc-row"><label class="cc-toggle"><input type="checkbox" onchange="toggleCcRow(this)"><div class="cc-toggle-track"></div><div class="cc-toggle-thumb"></div></label><span class="cc-row-name">Documents Team</span><span class="cc-drag-handle">&#8942;&#8942;</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table View -->
+    <div id="wfr-table-view" class="wfr-table-wrap">
+      <table class="wfr-table">
+        <thead>
+          <tr>
+            <th>Contact</th>
+            <th>Workflow Title</th>
+            <th>Workflow Status</th>
+            <th>Initiated By</th>
+            <th>Balance Amount</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr onclick="alert('Open Case Workflow 3 — Marcus Johnson')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">MJ</div> Marcus Johnson</div></td>
+            <td><strong>Case Workflow 3</strong></td>
+            <td><span class="wfr-badge wfr-badge-active">Active</span></td>
+            <td>Sarah M.</td>
+            <td>$950.00</td>
+            <td style="color:#AAA;font-size:11px;">Retainer signed, pending credit pull</td>
+          </tr>
+          <tr onclick="alert('Open Retaining Workflow 2 — Marcus Johnson')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">MJ</div> Marcus Johnson</div></td>
+            <td><strong>Retaining Workflow 2</strong></td>
+            <td><span class="wfr-badge wfr-badge-active">Active</span></td>
+            <td>James K.</td>
+            <td>$1,200.00</td>
+            <td style="color:#AAA;font-size:11px;">Awaiting income organizer</td>
+          </tr>
+          <tr onclick="alert('Open Initial Workflow 1 — Marcus Johnson')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">MJ</div> Marcus Johnson</div></td>
+            <td><strong>Initial Workflow 1</strong></td>
+            <td><span class="wfr-badge wfr-badge-complete">Complete</span></td>
+            <td>Sarah M.</td>
+            <td>$0.00</td>
+            <td style="color:#AAA;font-size:11px;">Closed Jan 2026</td>
+          </tr>
+          <tr onclick="alert('Open Case Workflow 3 — Diana Torres')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">DT</div> Diana Torres</div></td>
+            <td><strong>Case Workflow 3</strong></td>
+            <td><span class="wfr-badge wfr-badge-pending">Pending</span></td>
+            <td>Diana R.</td>
+            <td>$400.00</td>
+            <td style="color:#AAA;font-size:11px;">Intake docs needed</td>
+          </tr>
+          <tr onclick="alert('Open Retaining Workflow 2 — Carlos Reyes')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">CR</div> Carlos Reyes</div></td>
+            <td><strong>Retaining Workflow 2</strong></td>
+            <td><span class="wfr-badge wfr-badge-stalled">Stalled</span></td>
+            <td>James K.</td>
+            <td>$650.00</td>
+            <td style="color:#AAA;font-size:11px;">Signature overdue 12 days</td>
+          </tr>
+          <tr onclick="alert('Open Case Workflow 3 — Priya Nair')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">PN</div> Priya Nair</div></td>
+            <td><strong>Case Workflow 3</strong></td>
+            <td><span class="wfr-badge wfr-badge-active">Active</span></td>
+            <td>Sarah M.</td>
+            <td>$780.00</td>
+            <td style="color:#AAA;font-size:11px;">Credit report in progress</td>
+          </tr>
+          <tr onclick="alert('Open Initial Workflow 1 — Tom Bradley')">
+            <td><div class="wfr-contact-chip"><div class="wfr-avatar">TB</div> Tom Bradley</div></td>
+            <td><strong>Initial Workflow 1</strong></td>
+            <td><span class="wfr-badge wfr-badge-pending">Pending</span></td>
+            <td>Diana R.</td>
+            <td>$0.00</td>
+            <td style="color:#AAA;font-size:11px;">Awaiting client documents</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Task View -->
+    <div id="wfr-task-view" class="wfr-task-wrap" style="display:none;">
+      <table class="wfr-task-table">
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th>Contact</th>
+            <th>Workflow Title</th>
+            <th>Workflow Status</th>
+            <th>Assignees</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#C084FC;color:white;">MJ</div><span class="tvt-contact-name">Marcus Johnson</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;">Case Workflow 3</td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#6366F1;color:white;">G</div><div class="tvt-avatar" style="background:#EC4899;color:white;">C</div><div class="tvt-avatar" style="background:#14B8A6;color:white;">HJ</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#C084FC;color:white;">MJ</div><span class="tvt-contact-name">Marcus Johnson</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;">Retaining Workflow 2</td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#F97316;color:white;">GH</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#128196;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#6EE7B7;color:#065F46;">JK</div><span class="tvt-contact-name">Joel King</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;">Case Workflow 3</td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#6366F1;color:white;">G</div><div class="tvt-avatar" style="background:#EC4899;color:white;">C</div><div class="tvt-avatar" style="background:#84CC16;color:white;">UY</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#128196;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#FBBF24;color:#7C2D12;">MR</div><span class="tvt-contact-name">Marcus Reyes</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;"></td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#EC4899;color:white;">C</div><div class="tvt-avatar" style="background:#6366F1;color:white;">FG</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#A78BFA;color:white;">LC</div><span class="tvt-contact-name">Lynn Carter</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;"></td>
+            <td><span class="tvt-badge tvt-badge-complete">&#10003; Completed</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#6366F1;color:white;">G</div><div class="tvt-avatar" style="background:#EC4899;color:white;">C</div><div class="tvt-avatar" style="background:#14B8A6;color:white;">HJ</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#FB7185;color:white;">SB</div><span class="tvt-contact-name">Sofia Bravo</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;"></td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#6366F1;color:white;">G</div><div class="tvt-avatar" style="background:#14B8A6;color:white;">CN</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#128196;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#34D399;color:#065F46;">EH</div><span class="tvt-contact-name">Ethan Hayes</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;">Case Workflow 3</td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#22C55E;color:#14532D;">FG</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#128196;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#A3E635;color:#365314;">OS</div><span class="tvt-contact-name">Omar Singh</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;"></td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#6366F1;color:white;">G</div><div class="tvt-avatar" style="background:#F97316;color:white;">H</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#FDE68A;color:#78350F;">NM</div><span class="tvt-contact-name">Nina Morales</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;"></td>
+            <td><span class="tvt-badge tvt-badge-progress">&#10006; In progress</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#14B8A6;color:white;">CN</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+          <tr>
+            <td><div class="tvt-icon">&#9776;</div></td>
+            <td><div class="tvt-contact"><div class="tvt-avatar" style="background:#A855F7;color:white;">JO</div><span class="tvt-contact-name">Josue Ortiz</span></div></td>
+            <td style="color:rgba(255,255,255,0.45);font-size:11.5px;">Retaining Workflow 2</td>
+            <td><span class="tvt-badge tvt-badge-complete">&#10003; Completed</span></td>
+            <td><div class="tvt-assignees"><div class="tvt-avatar" style="background:#22C55E;color:#14532D;">FG</div></div></td>
+            <td><button class="tvt-actions-btn" onclick="event.stopPropagation()">&#8942;</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
+
+  <!-- ═══ ZONE 2a: CONTACT HEADER (top of col 2) ═══ -->
+
+  <!-- ═══ CONTACTS LIST (col 2) ═══ -->
+  <div class="zone zone-contacts-list">
+    <button class="collapse-btn" onclick="collapseContactsList()" title="Collapse contacts list">◀</button>
+    <div class="zone-header-block">
+      <div class="zone-tag" style="background:#FEF3C7;color:#92400E;">Contacts List</div>
+      <div class="zone-title">Contacts List</div>
+      <div class="zone-desc">Browse and filter contacts. Select a contact to view details.</div>
+    </div>
+    <div class="zone-body">
+
+      <!-- View Toggle: Contacts / Companies -->
+      <div class="cl-view-toggle">
+        <button class="cl-toggle-btn active" id="toggle-contacts" onclick="switchListView('contacts')">Contacts</button>
+        <button class="cl-toggle-btn" id="toggle-companies" onclick="switchListView('companies')">Companies</button>
+      </div>
+
+      <!-- Add Contact -->
+      <button class="cl-add-contact-btn" id="cl-add-btn" onclick="alert('Add new contact')">＋ Add Contact</button>
+
+      <!-- Search & Filter -->
+      <div class="cl-search-bar">
+        <span class="cl-search-icon">🔍</span>
+        <input class="cl-search-input" type="text" id="cl-search-input" placeholder="Search contacts…">
+        <div class="cl-filter-wrap">
+          <button class="cl-filter-btn" title="Filter" onclick="event.stopPropagation(); toggleFilterMenu()">⫶</button>
+          <div class="cl-filter-dropdown" id="cl-filter-dropdown">
+            <div class="cl-filter-body">
+              <div class="cl-filter-cats" id="cl-filter-cats">
+                <div class="cl-filter-cat active" onclick="selectFilterCat(this, 'payment')">Payment status <span class="cl-filter-cat-arrow">›</span></div>
+                <div class="cl-filter-cat" onclick="selectFilterCat(this, 'status')">Status <span class="cl-filter-cat-arrow">›</span></div>
+                <div class="cl-filter-cat" onclick="selectFilterCat(this, 'team')">Team Member <span class="cl-filter-cat-arrow">›</span></div>
+                <div class="cl-filter-cat" onclick="selectFilterCat(this, 'pending')">Pending Tasks <span class="cl-filter-cat-arrow">›</span></div>
+                <div class="cl-filter-cat" onclick="selectFilterCat(this, 'initiated')">Initiated by <span class="cl-filter-cat-arrow">›</span></div>
+              </div>
+              <div class="cl-filter-opts" id="cl-filter-opts">
+                <!-- populated by JS -->
+              </div>
+            </div>
+            <div class="cl-filter-footer">
+              <div class="cl-filter-clear" onclick="clearFilters()">✕ Filters <span class="cl-filter-badge" id="cl-filter-count">0</span></div>
+              <button class="cl-filter-search-btn" onclick="applyFilters()">Search</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- ═══ CONTACTS VIEW ═══ -->
+      <div class="cl-contacts-view" id="cl-contacts-view">
+
+      <!-- All Contacts -->
+      <div class="dropdown-wrap">
+        <div class="cl-item cl-active open" onclick="toggleCL('cl-dd-all', this)">
+          <span class="row-icon">👥</span>
+          <div class="row-text"><div class="row-label">All Contacts</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="cl-dropdown show" id="cl-dd-all">
+          <div class="cl-client cl-client-active" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C1</div>
+            <span>Client 1</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C2</div>
+            <span>Client 2</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C3</div>
+            <span>Client 3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bookmarked Contacts -->
+      <div class="dropdown-wrap">
+        <div class="cl-item" onclick="toggleCL('cl-dd-bookmarked', this)">
+          <span class="row-icon">⭐</span>
+          <div class="row-text"><div class="row-label">Bookmarked Contacts</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="cl-dropdown" id="cl-dd-bookmarked">
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C1</div>
+            <span>Client 1</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C2</div>
+            <span>Client 2</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C3</div>
+            <span>Client 3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inbox -->
+      <div class="dropdown-wrap">
+        <div class="cl-item" onclick="toggleCL('cl-dd-inbox', this)">
+          <span class="row-icon">📬</span>
+          <div class="row-text"><div class="row-label">Inbox</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="cl-dropdown" id="cl-dd-inbox">
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C1</div>
+            <span>Client 1</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C2</div>
+            <span>Client 2</span>
+          </div>
+          <div class="cl-client" onclick="selectClient(this)">
+            <div class="cl-client-avatar">C3</div>
+            <span>Client 3</span>
+          </div>
+        </div>
+      </div>
+
+      </div><!-- /cl-contacts-view -->
+      <div class="cl-pagination" id="cl-contacts-pagination">pagination controls</div>
+
+      <!-- ═══ COMPANIES VIEW ═══ -->
+      <div class="cl-companies-view" id="cl-companies-view">
+
+        <!-- Company 1 -->
+        <div class="dropdown-wrap">
+          <div class="cl-company" onclick="toggleCompany('co-dd-1', this)">
+            <div class="cl-company-avatar">HC</div>
+            <div class="cl-company-info">
+              <div class="cl-company-name">Henderson &amp; Co.</div>
+              <div class="cl-company-meta">3 contacts · 4 workflows</div>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+          <div class="cl-company-contacts" id="co-dd-1">
+            <div class="cl-company-contact-item cl-client-active" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C1</div>
+              <span>Client 1</span>
+            </div>
+            <div class="cl-company-contact-item" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C2</div>
+              <span>Client 2</span>
+              
+            </div>
+            <div class="cl-company-contact-item" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C3</div>
+              <span>Client 3</span>
+              
+            </div>
+          </div>
+        </div>
+
+        <!-- Company 2 -->
+        <div class="dropdown-wrap">
+          <div class="cl-company" onclick="toggleCompany('co-dd-2', this)">
+            <div class="cl-company-avatar">MP</div>
+            <div class="cl-company-info">
+              <div class="cl-company-name">Martinez Partners</div>
+              <div class="cl-company-meta">2 contacts · 2 workflows</div>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+          <div class="cl-company-contacts" id="co-dd-2">
+            <div class="cl-company-contact-item" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C4</div>
+              <span>Client 4</span>
+              
+            </div>
+            <div class="cl-company-contact-item" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C5</div>
+              <span>Client 5</span>
+              
+            </div>
+          </div>
+        </div>
+
+        <!-- Company 3 -->
+        <div class="dropdown-wrap">
+          <div class="cl-company" onclick="toggleCompany('co-dd-3', this)">
+            <div class="cl-company-avatar">RG</div>
+            <div class="cl-company-info">
+              <div class="cl-company-name">Rivera Group</div>
+              <div class="cl-company-meta">1 contact · 1 workflow</div>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+          <div class="cl-company-contacts" id="co-dd-3">
+            <div class="cl-company-contact-item" onclick="selectClient(this)">
+              <div class="cl-company-contact-avatar">C6</div>
+              <span>Client 6</span>
+              
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /cl-companies-view -->
+      <div class="cl-pagination" id="cl-companies-pagination" style="display:none;">pagination controls</div>
+
+    </div>
+  </div>
+
+  <!-- ═══ COLUMN 3 WRAPPER ═══ -->
+  <div class="zone-col3-wrap">
+
+  <!-- CL PILL (above contact header when CL collapsed) -->
+  <div class="cl-pill-grid show" id="cl-pill-grid">
+    <div class="pill-dot pill-dot-amber"></div>
+    <div class="pill-label">Contacts List</div>
+    <button class="pill-expand-icon" onclick="expandContactsList()" title="Expand contacts list">▶</button>
+  </div>
+
+  <!-- ═══ ZONE 3a: CONTACT HEADER (top of col 3) ═══ -->
+  <div class="zone zone-header-info">
+    <button class="collapse-btn" onclick="collapseContactMenu()" title="Collapse to pill">◀</button>
+    <div class="zone-header-block">
+      <div class="zone-tag" style="background:#D1FAE5;color:#065F46;">Contact Header</div>
+      <div class="zone-title">Contact Header</div>
+      <div class="zone-desc">Quick overview</div>
+    </div>
+    <div class="zone-body">
+
+      <!-- Breadcrumb -->
+      <div class="breadcrumb" onclick="alert('Navigate back to table view')">
+        <span class="breadcrumb-arrow">←</span> Back to table view
+      </div>
+
+      <div class="row">
+        <span class="row-icon">👤</span>
+        <div class="row-text">
+          <div class="row-label">Client Name</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="row-icon">📋</span>
+        <div class="row-text">
+          <div class="row-label">Workflow Type</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="row-icon">🏷</span>
+        <div class="row-text">
+          <div class="row-label">Version</div>
+        </div>
+      </div>
+
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('dd-wf-status', this)">
+          <span class="row-icon">🔄</span>
+          <div class="row-text">
+            <div class="row-label">2 Workflow Statuses</div>
+          </div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="dd-wf-status">
+          <div class="dd-item"><span class="dd-icon">🔀</span> Case Workflow 3 <span style="margin-left:auto;font-size:10px;color:#6366F1;font-weight:600;">In Progress</span></div>
+          <div class="dd-item"><span class="dd-icon">🔀</span> Initial Workflow 1 <span style="margin-left:auto;font-size:10px;color:#10B981;font-weight:600;">Completed</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="row-icon">🟢</span>
+        <div class="row-text">
+          <div class="row-label">Log In Status</div>
+        </div>
+      </div>
+
+      <div class="row" style="align-items:flex-start; padding-bottom:8px;">
+        <span class="row-icon" style="margin-top:2px;">🏷</span>
+        <div class="row-text" style="flex:1; min-width:0;">
+          <div class="row-label">Tag (if any)</div>
+          <div class="tag-row-meta"></div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- More Menu — dropdown -->
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('dd-more', this)">
+          <span class="row-icon">•••</span>
+          <div class="row-text"><div class="row-label">More Menu</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="dd-more">
+          <div class="dd-item"><span class="dd-icon">🏷</span> Add Tag</div>
+          <div class="dd-item"><span class="dd-icon">👁</span> Show Contact View</div>
+          <div class="dd-item"><span class="dd-icon">🔗</span> View Canonical Data</div>
+          <div class="dd-item"><span class="dd-icon">📂</span> Initiate Associated Case</div>
+          <div class="dd-item"><span class="dd-icon">⏸</span> Pause Workflow</div>
+          <div class="dd-item"><span class="dd-icon">💳</span> Add Invoice</div>
+          <div class="dd-item"><span class="dd-icon">🔀</span> Switch Workflow</div>
+          <div class="dd-item dd-button"><span class="dd-icon">🗑</span> Delete Workflow</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ ZONE 2b: CONTACT INFO (bottom of col 2) ═══ -->
+  <div class="zone zone-contact">
+    <div class="zone-header-block">
+      <div class="zone-tag" style="background:#DBEAFE;color:#1D4ED8;">Contact Info</div>
+      <div class="zone-title">Contact Info</div>
+      <div class="zone-desc">Section-level navigation. Each item opens its detail view to the right.</div>
+    </div>
+    <div class="zone-body">
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">◎</span>
+        <div class="row-text"><div class="row-label">Overview</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable nav-active-row" onclick="selectNav(this)">
+        <span class="row-icon">⚡</span>
+        <div class="row-text"><div class="row-label">Workflows</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">💬</span>
+        <div class="row-text"><div class="row-label">Workflow Discussions</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">📄</span>
+        <div class="row-text"><div class="row-label">Documents</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">💰</span>
+        <div class="row-text"><div class="row-label">Invoices</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">🏛</span>
+        <div class="row-text"><div class="row-label">Court Notices</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">⚖️</span>
+        <div class="row-text"><div class="row-label">Bankruptcy Schedules</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">🔔</span>
+        <div class="row-text"><div class="row-label">Follow Ups</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">💬</span>
+        <div class="row-text"><div class="row-label">Support Chat</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">⏱</span>
+        <div class="row-text"><div class="row-label">Activity</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+      <div class="row clickable" onclick="selectNav(this)">
+        <span class="row-icon">📝</span>
+        <div class="row-text"><div class="row-label">Notes</div></div>
+        <button class="row-context-trigger" onclick="event.stopPropagation(); showCtx(this)">⋯</button>
+        <div class="context-menu">
+          <div class="ctx-item" onclick="event.stopPropagation(); openInNewTab(this)"><span class="ctx-icon">↗</span> Open in new tab <span class="ctx-shortcut">⌘⇧↵</span></div>
+          <div class="ctx-divider"></div>
+          <div class="ctx-item" onclick="event.stopPropagation(); openInSidePeek(this)"><span class="ctx-icon">☐</span> Open in side peek <span class="ctx-shortcut">⌥Click</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  </div><!-- end zone-col3-wrap -->
+
+  <!-- ═══ ZONE 3: DETAIL VIEW + SIDE PEEK ═══ -->
+  <div class="zone-detail-wrap" style="flex-direction: column;">
+
+    <!-- Collapsed Pills Row (above detail view) -->
+    <div class="pills-row" id="pills-row">
+      <div class="pill" id="cl-pill-detail">
+        <div class="pill-dot pill-dot-amber"></div>
+        <div class="pill-label">Contacts List</div>
+        <button class="pill-expand-icon" onclick="expandContactsList()" title="Expand contacts list">▶</button>
+      </div>
+      <div class="pill" id="contact-pill">
+        <div class="pill-dot pill-dot-green"></div>
+        <div class="pill-dot pill-dot-blue"></div>
+        <div class="pill-label">Contact Menu: <span id="pill-section">Workflows</span></div>
+        <button class="pill-expand-icon" onclick="expandContactMenu()" title="Expand contact menu">▶</button>
+      </div>
+    </div>
+
+    <!-- Detail + Peek row -->
+    <div style="display:flex; gap:10px; flex:1; align-items:stretch; min-height:0;">
+    <div class="zone zone-detail" style="border-top: 3px solid #F59E0B;">
+      <div class="zone-header-block">
+        <div class="zone-tag" style="background:#FEF3C7;color:#92400E;">Detail View</div>
+        <div class="zone-title">Detail View</div>
+        <div class="zone-desc">Opens relevant content when a Contact Info item is selected.</div>
+      </div>
+      <div class="" id="detail-content">
+    <div class="detail-body">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
+        <div class="detail-subheader" style="margin-bottom:0;">Workflows</div>
+        <button class="cl-action-btn" onclick="alert('Initiate associated case')">🚩 Initiate Associated Case</button>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row wf-selected open" onclick="toggleWf('dd-wf-3', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Case Workflow 3</div><div class="row-sublabel" style="color:#6366F1;">Selected</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#F59E0B;">Petition Preparation</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel show" id="dd-wf-3">
+                    <div class="wf-task-group">
+            <div class="wf-task-header open" onclick="toggleTaskGroup('wf3-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items show" id="wf3-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf3-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf3-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf3-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf3-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row" onclick="toggleWf('dd-wf-2', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Retaining Workflow 2</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#3B82F6;">Documents Stage</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="dd-wf-2">
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf2-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf2-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf2-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf2-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf2-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf2-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row" onclick="toggleWf('dd-wf-1', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Initial Workflow 1</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#10B981;">Completed</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="dd-wf-1">
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf1-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf1-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf1-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf1-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('wf1-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="wf1-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+    </div>
+
+    <!-- Side Peek Panel -->
+    <div class="zone-detail-peek" id="side-peek">
+      <button class="peek-close-btn" onclick="closeSidePeek()" title="Close side peek">✕</button>
+      <div class="zone-header-block">
+        <div class="zone-tag" style="background:#FFEDD5;color:#9A3412;">Side Peek</div>
+        <div class="zone-title" id="peek-title">Side Peek</div>
+        <div class="zone-desc">Secondary view — opened from context menu</div>
+      </div>
+      <div id="peek-content">
+        <div class="detail-placeholder">
+          <div class="detail-placeholder-icon">☐</div>
+          <div class="detail-placeholder-text">Side peek</div>
+          <div class="detail-placeholder-sub">Content will render here</div>
+        </div>
+      </div>
+    </div>
+    </div><!-- /detail+peek row -->
+  </div>
+
+</div><!-- /screen -->
+
+<script>
+function switchNavSection(section) {
+  const screen = document.querySelector('.screen');
+  const navContacts  = document.getElementById('nav-contacts');
+  const navWorkflows = document.getElementById('nav-workflows');
+  if (section === 'workflows') {
+    screen.classList.add('workflows-mode');
+    navContacts.classList.remove('nav-active');
+    navWorkflows.classList.add('nav-active');
+  } else {
+    screen.classList.remove('workflows-mode');
+    navWorkflows.classList.remove('nav-active');
+    navContacts.classList.add('nav-active');
+  }
+}
+
+function toggle(id, rowEl) {
+  const panel = document.getElementById(id);
+  const isOpen = panel.classList.contains('show');
+  const container = rowEl.closest('.zone-body') || rowEl.closest('.detail-body') || document;
+  container.querySelectorAll('.dropdown-panel').forEach(p => p.classList.remove('show'));
+  container.querySelectorAll('.row.open, .wf-row.open').forEach(r => r.classList.remove('open'));
+  if (!isOpen) { panel.classList.add('show'); rowEl.classList.add('open'); }
+}
+
+function toggleWf(id, rowEl) {
+  const panel = document.getElementById(id);
+  if (panel.classList.contains('show')) { panel.classList.remove('show'); rowEl.classList.remove('open'); }
+  else { panel.classList.add('show'); rowEl.classList.add('open'); }
+}
+
+/* ---- Collapse / Expand System ---- */
+function refreshCollapseUI() {
+  const screen = document.querySelector('.screen');
+  const clCollapsed = screen.classList.contains('cl-collapsed');
+  const headerCollapsed = screen.classList.contains('collapsed');
+
+  const clPillGrid = document.getElementById('cl-pill-grid');
+  const pillsRow = document.getElementById('pills-row');
+  const clPillDetail = document.getElementById('cl-pill-detail');
+  const contactPill = document.getElementById('contact-pill');
+
+  // Reset all pills
+  clPillGrid.classList.remove('show');
+  pillsRow.classList.remove('show');
+  clPillDetail.classList.remove('show');
+  contactPill.classList.remove('show');
+
+  if (clCollapsed && headerCollapsed) {
+    // Both collapsed → two pills side by side above detail
+    updatePillLabel();
+    pillsRow.classList.add('show');
+    clPillDetail.classList.add('show');
+    contactPill.classList.add('show');
+  } else if (clCollapsed) {
+    // Only CL collapsed → pill docked above contact header (own grid element)
+    clPillGrid.classList.add('show');
+  } else if (headerCollapsed) {
+    // Only header collapsed → contact pill above detail
+    updatePillLabel();
+    pillsRow.classList.add('show');
+    contactPill.classList.add('show');
+  }
+}
+
+function collapseContactsList() {
+  document.querySelector('.screen').classList.add('cl-collapsed');
+  refreshCollapseUI();
+}
+
+function expandContactsList() {
+  document.querySelector('.screen').classList.remove('cl-collapsed');
+  refreshCollapseUI();
+}
+
+function collapseContactMenu() {
+  document.querySelector('.screen').classList.add('collapsed');
+  refreshCollapseUI();
+}
+
+function expandContactMenu() {
+  document.querySelector('.screen').classList.remove('collapsed');
+  refreshCollapseUI();
+}
+
+function updatePillLabel() {
+  const activeRow = document.querySelector('.zone-contact .row.nav-active-row');
+  const pillSection = document.getElementById('pill-section');
+  if (activeRow) {
+    pillSection.textContent = activeRow.querySelector('.row-label').textContent;
+  }
+}
+
+/* ---- View Toggle: Contacts / Companies ---- */
+function switchListView(view) {
+  const contactsView = document.getElementById('cl-contacts-view');
+  const companiesView = document.getElementById('cl-companies-view');
+  const toggleContacts = document.getElementById('toggle-contacts');
+  const toggleCompanies = document.getElementById('toggle-companies');
+  const addBtn = document.getElementById('cl-add-btn');
+  const searchInput = document.getElementById('cl-search-input');
+  const contactsPagination = document.getElementById('cl-contacts-pagination');
+  const companiesPagination = document.getElementById('cl-companies-pagination');
+
+  if (view === 'contacts') {
+    contactsView.classList.remove('hidden');
+    companiesView.classList.remove('visible');
+    toggleContacts.classList.add('active');
+    toggleCompanies.classList.remove('active');
+    addBtn.textContent = '＋ Add Contact';
+    searchInput.placeholder = 'Search contacts\u2026';
+    contactsPagination.style.display = '';
+    companiesPagination.style.display = 'none';
+  } else {
+    contactsView.classList.add('hidden');
+    companiesView.classList.add('visible');
+    toggleContacts.classList.remove('active');
+    toggleCompanies.classList.add('active');
+    addBtn.textContent = '＋ Add Company';
+    searchInput.placeholder = 'Search companies\u2026';
+    contactsPagination.style.display = 'none';
+    companiesPagination.style.display = '';
+  }
+}
+
+/* ---- Company expand/collapse ---- */
+function toggleCompany(id, companyEl) {
+  const panel = document.getElementById(id);
+  const isOpen = panel.classList.contains('show');
+  if (isOpen) {
+    panel.classList.remove('show');
+    companyEl.classList.remove('open');
+  } else {
+    panel.classList.add('show');
+    companyEl.classList.add('open');
+  }
+}
+
+/* ---- Filter Menu ---- */
+const filterData = {
+  payment: { title: 'Payment Status', options: ['All', 'No Invoice', 'Outstanding balance', 'Paid in full'] },
+  status:  { title: 'Status', options: ['All', 'Active', 'Pending', 'Closed', 'On Hold'] },
+  team:    { title: 'Team Member', options: ['All', 'Unassigned', 'John D.', 'Sarah M.', 'Alex K.'] },
+  pending: { title: 'Pending Tasks', options: ['All', 'Has pending', 'No pending', 'Overdue'] },
+  initiated: { title: 'Initiated by', options: ['All', 'Client', 'Firm', 'Referral'] }
+};
+
+let filterSelections = {};
+let currentFilterCat = 'payment';
+
+function toggleFilterMenu() {
+  const dd = document.getElementById('cl-filter-dropdown');
+  const btn = document.querySelector('.cl-filter-btn');
+  if (dd.classList.contains('show')) {
+    dd.classList.remove('show');
+    btn.classList.remove('active');
+  } else {
+    dd.classList.add('show');
+    btn.classList.add('active');
+    renderFilterOpts(currentFilterCat);
+  }
+}
+
+function selectFilterCat(catEl, catKey) {
+  document.querySelectorAll('.cl-filter-cat').forEach(c => c.classList.remove('active'));
+  catEl.classList.add('active');
+  currentFilterCat = catKey;
+  renderFilterOpts(catKey);
+}
+
+function renderFilterOpts(catKey) {
+  const container = document.getElementById('cl-filter-opts');
+  const data = filterData[catKey];
+  const selected = filterSelections[catKey] || 'All';
+  container.innerHTML = '<div class="cl-filter-opts-title">' + data.title + '</div>' +
+    data.options.map(opt =>
+      '<div class="cl-filter-opt' + (opt === selected ? ' selected' : '') + '" onclick="selectFilterOpt(\'' + catKey + '\', \'' + opt + '\', this)">' +
+      '<div class="cl-filter-radio"><div class="cl-filter-radio-dot"></div></div>' +
+      '<span>' + opt + '</span></div>'
+    ).join('');
+}
+
+function selectFilterOpt(catKey, value, optEl) {
+  filterSelections[catKey] = value;
+  const container = optEl.parentElement;
+  container.querySelectorAll('.cl-filter-opt').forEach(o => o.classList.remove('selected'));
+  optEl.classList.add('selected');
+  updateFilterCount();
+}
+
+function updateFilterCount() {
+  const count = Object.values(filterSelections).filter(v => v && v !== 'All').length;
+  document.getElementById('cl-filter-count').textContent = count;
+}
+
+function clearFilters() {
+  filterSelections = {};
+  updateFilterCount();
+  renderFilterOpts(currentFilterCat);
+}
+
+function applyFilters() {
+  document.getElementById('cl-filter-dropdown').classList.remove('show');
+  document.querySelector('.cl-filter-btn').classList.remove('active');
+}
+
+// Close filter on outside click
+document.addEventListener('click', function(e) {
+  const dd = document.getElementById('cl-filter-dropdown');
+  const wrap = document.querySelector('.cl-filter-wrap');
+  if (dd && dd.classList.contains('show') && !wrap.contains(e.target)) {
+    dd.classList.remove('show');
+    document.querySelector('.cl-filter-btn').classList.remove('active');
+  }
+});
+
+function toggleCL(id, itemEl) {
+  const panel = document.getElementById(id);
+  const isOpen = panel.classList.contains('show');
+  if (isOpen) {
+    panel.classList.remove('show');
+    itemEl.classList.remove('open');
+  } else {
+    panel.classList.add('show');
+    itemEl.classList.add('open');
+  }
+}
+
+function selectClient(clientEl) {
+  document.querySelectorAll('.zone-contacts-list .cl-client').forEach(c => c.classList.remove('cl-client-active'));
+  clientEl.classList.add('cl-client-active');
+  const name = clientEl.querySelector('span:last-child') ? clientEl.querySelector('span:last-child').textContent : clientEl.textContent.trim();
+  const headerLabel = document.querySelector('.zone-header-info .row .row-label');
+  if (headerLabel && headerLabel.textContent === 'Client Name') {
+    headerLabel.textContent = name;
+  }
+}
+
+/* ---- Context Menu ---- */
+function showCtx(triggerBtn) {
+  closeAllCtx();
+  const menu = triggerBtn.parentElement.querySelector('.context-menu');
+  menu.classList.add('show');
+}
+
+function closeAllCtx() {
+  document.querySelectorAll('.context-menu.show').forEach(m => m.classList.remove('show'));
+}
+
+function openInNewTab(ctxItem) {
+  const row = ctxItem.closest('.row');
+  const label = row.querySelector('.row-label').textContent;
+  closeAllCtx();
+  // In a real app this would open a new browser tab. Simulated with alert.
+  alert('Open "' + label + '" in new tab');
+}
+
+function openInSidePeek(ctxItem) {
+  const row = ctxItem.closest('.row');
+  const label = row.querySelector('.row-label').textContent;
+  const icon = row.querySelector('.row-icon').textContent;
+  closeAllCtx();
+
+  const peek = document.getElementById('side-peek');
+  const peekTitle = document.getElementById('peek-title');
+  const peekContent = document.getElementById('peek-content');
+
+  peekTitle.textContent = label;
+  peekContent.className = '';
+  peekContent.innerHTML = getContentFor(label, icon, 'peek-');
+  peek.classList.add('show');
+}
+
+function openWorkflowDiscussionsInPeek() {
+  const peek = document.getElementById('side-peek');
+  const peekTitle = document.getElementById('peek-title');
+  const peekContent = document.getElementById('peek-content');
+
+  peekTitle.textContent = 'Workflow Discussions';
+  peekContent.className = '';
+  peekContent.innerHTML = getContentFor('Workflow Discussions', '💬', 'peek-');
+  peek.classList.add('show');
+}
+
+function closeSidePeek() {
+  const peek = document.getElementById('side-peek');
+  peek.classList.remove('show');
+}
+
+/* ---- Content renderer (shared by detail & peek) ---- */
+function getContentFor(label, icon, idPrefix) {
+  idPrefix = idPrefix || '';
+  switch(label) {
+    case 'Overview':              return renderOverview(idPrefix);
+    case 'Workflows':             return renderWorkflows(idPrefix);
+    case 'Invoices':              return renderInvoices(idPrefix);
+    case 'Workflow Discussions':  return renderWorkflowDiscussions(idPrefix);
+    case 'Documents':             return renderDocuments(idPrefix);
+    default:                      return renderPlaceholder(icon, label);
+  }
+}
+
+/* ---- Detail View Content Templates ---- */
+
+function renderOverview(pfx) {
+  pfx = pfx || '';
+  return `
+    <div class="detail-body">
+      <div class="detail-subheader">Overview</div>
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-wfstatus', this)">
+          <span class="row-icon">🔄</span>
+          <div class="row-text"><div class="row-label">2 Workflow Statuses</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-wfstatus">
+          <div class="dd-item"><span class="dd-icon">🔀</span> Case Workflow 3 <span style="margin-left:auto;font-size:10px;color:#6366F1;font-weight:600;">In Progress</span></div>
+          <div class="dd-item"><span class="dd-icon">🔀</span> Initial Workflow 1 <span style="margin-left:auto;font-size:10px;color:#10B981;font-weight:600;">Completed</span></div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-quick', this)">
+          <span class="row-icon">📇</span>
+          <div class="row-text"><div class="row-label">Quick Details</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-quick">
+          <div class="dd-item"><span class="dd-icon">👤</span> Full Legal Name <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">✉️</span> Email ID <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">📱</span> Login Phone <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">📞</span> Contact Phone <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">🔒</span> Social Security Number <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">🎂</span> Date of Birth <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">🏠</span> Address <span class="copy-icon">📋</span></div>
+          <div class="dd-item"><span class="dd-icon">💵</span> Total Dollar Value <span class="copy-icon">📋</span></div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-assoc', this)">
+          <span class="row-icon">👥</span>
+          <div class="row-text"><div class="row-label">Associated Clients</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-assoc">
+          <div class="dd-item"><span class="dd-icon">👤</span> Spouse #1</div>
+          <div class="dd-item"><span class="dd-icon">👤</span> Debtor #2</div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-case', this)">
+          <span class="row-icon">📊</span>
+          <div class="row-text"><div class="row-label">Case Status Details</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-case">
+          <div class="dd-item"><span class="dd-icon">📍</span> District</div>
+          <div class="dd-item"><span class="dd-icon">#️⃣</span> Case Number</div>
+          <div class="dd-item"><span class="dd-icon">🏛</span> Court</div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-assign', this)">
+          <span class="row-icon">🧑‍💼</span>
+          <div class="row-text"><div class="row-label">Workflow Assignees</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-assign">
+          <div class="dd-item"><span class="dd-icon">📁</span> Documents Team</div>
+          <div class="dd-item"><span class="dd-icon">📋</span> Paralegals</div>
+          <div class="dd-item"><span class="dd-icon">⚖️</span> Attorneys</div>
+        </div>
+      </div>
+
+      <div class="dropdown-wrap has-tooltip">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-bookings', this)">
+          <span class="row-icon">📅</span>
+          <div class="row-text"><div class="row-label">Order Bookings</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="row-tooltip">How do we differentiate between order history and associated workflows? And what is the use of showing order history?</div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-bookings">
+          <div class="dd-item"><span class="dd-icon">📞</span> Phone Consultation 1</div>
+          <div class="dd-item"><span class="dd-icon">🤝</span> Meeting 1</div>
+        </div>
+      </div>
+
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-settings', this)">
+          <span class="row-icon">⚙️</span>
+          <div class="row-text"><div class="row-label">Settings</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-settings">
+          <div class="dd-item dd-danger"><span class="dd-icon">📦</span> Archive Contact</div>
+          <div class="dd-item"><span class="dd-icon">🔑</span> Login as Contact</div>
+          <div class="dd-item"><span class="dd-icon">✏️</span> Edit Contact</div>
+        </div>
+      </div>
+
+      <div class="dropdown-wrap">
+        <div class="row clickable has-dropdown" onclick="toggle('${pfx}dd-ov-timeline', this)">
+          <span class="row-icon">🕐</span>
+          <div class="row-text"><div class="row-label">Contact Timeline</div></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-ov-timeline">
+          <div class="dd-item"><span class="dd-icon">🗓</span> Created At</div>
+          <div class="dd-item"><span class="dd-icon">📁</span> File By</div>
+          <div class="dd-item"><span class="dd-icon">👁</span> First Seen</div>
+          <div class="dd-item"><span class="dd-icon">👁</span> Last Seen</div>
+          <button class="timeline-add-btn" onclick="alert('Add a timeline event')">＋ Add a Timeline</button>
+        </div>
+      </div>
+
+    </div>
+  `;
+}
+
+function renderWorkflows(pfx) {
+  pfx = pfx || '';
+  return `
+    <div class="detail-body">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
+        <div class="detail-subheader" style="margin-bottom:0;">Workflows</div>
+        <button class="cl-action-btn" onclick="alert('Initiate associated case')">🚩 Initiate Associated Case</button>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row wf-selected open" onclick="toggleWf('${pfx}dd-wf-3', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Case Workflow 3</div><div class="row-sublabel" style="color:#6366F1;">Selected</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#F59E0B;">Petition Preparation</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel show" id="${pfx}dd-wf-3">
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf3-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf3-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf3-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf3-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf3-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf3-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row" onclick="toggleWf('${pfx}dd-wf-2', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Retaining Workflow 2</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#3B82F6;">Documents Stage</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-wf-2">
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf2-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf2-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf2-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf2-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf2-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf2-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dropdown-wrap">
+        <div class="wf-row" onclick="toggleWf('${pfx}dd-wf-1', this)">
+          <span class="row-icon">🔀</span>
+          <div class="row-text"><div class="row-label">Initial Workflow 1</div></div>
+          <div class="wf-row-actions"><span style="font-size:10px;font-weight:600;color:#10B981;">Completed</span><button class="wf-chat-btn" onclick="event.stopPropagation(); openWorkflowDiscussionsInPeek()" title="Workflow discussion">💬</button></div>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="dropdown-panel" id="${pfx}dd-wf-1">
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf1-done', this)">
+              <span style="font-size:10px;">🟢</span>
+              <span>Completed Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf1-done">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf1-prog', this)">
+              <span style="font-size:10px;">🔵</span>
+              <span>In Progress Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf1-prog">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+                    <div class="wf-task-group">
+            <div class="wf-task-header" onclick="toggleTaskGroup('${pfx}wf1-todo', this)">
+              <span style="font-size:10px;">⚪</span>
+              <span>To Be Started Tasks</span>
+              <span class="wf-task-chevron">▾</span>
+            </div>
+            <div class="wf-task-items" id="${pfx}wf1-todo">
+              <div class="wf-task-item"><span class="wf-task-item-icon">📤</span> Document Upload Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">✍️</span> E-Signature Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📝</span> Form Request</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">💰</span> Pay Organiser</div>
+              <div class="wf-task-item"><span class="wf-task-item-icon">📊</span> Credit Report Pull Request</div>
+              <button class="wf-task-add" onclick="alert('Add task to this step')">＋ Add Task to This Step</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
+function renderInvoices(pfx) {
+  pfx = pfx || '';
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const now = new Date();
+  let calMonth = now.getMonth(), calYear = now.getFullYear();
+
+  function buildCalGrid(m, y) {
+    const firstDay = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m+1, 0).getDate();
+    let html = '';
+    for (let d of ['Su','Mo','Tu','We','Th','Fr','Sa']) html += `<div class="inv-cal-day-head">${d}</div>`;
+    for (let i = 0; i < firstDay; i++) html += `<div class="inv-cal-day other-month"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const isToday = d === now.getDate() && m === now.getMonth() && y === now.getFullYear();
+      html += `<div class="inv-cal-day${isToday?' today':''}" onclick="event.stopPropagation()">${d}</div>`;
+    }
+    return html;
+  }
+
+  const invoices = [
+    { id:'inv-1', num:'Invoice #1', wf:'Case Workflow 3',    assignee:'Sarah M.',  balance:'$950.00',  status:'In Progress', statusClass:'inv-status-progress' },
+    { id:'inv-2', num:'Invoice #2', wf:'Retaining Workflow 2', assignee:'James K.', balance:'$1,200.00', status:'Unpaid',      statusClass:'inv-status-unpaid' },
+    { id:'inv-3', num:'Invoice #3', wf:'Initial Workflow 1',  assignee:'Sarah M.',  balance:'$0.00',    status:'Paid',        statusClass:'inv-status-paid' },
+    { id:'inv-4', num:'Invoice #4', wf:'Case Workflow 3',    assignee:'Diana R.',  balance:'$650.00',  status:'In Progress', statusClass:'inv-status-progress' },
+    { id:'inv-5', num:'Invoice #5', wf:'Retaining Workflow 2', assignee:'James K.', balance:'$2,000.00', status:'Failed',      statusClass:'inv-status-failed' },
+    { id:'inv-6', num:'Invoice #6', wf:'Initial Workflow 1',  assignee:'Diana R.',  balance:'$0.00',    status:'Voided',      statusClass:'inv-status-voided' },
+  ];
+
+  const invRows = invoices.map(inv => `
+    <div class="dropdown-wrap">
+      <div class="inv-row" onclick="toggleInvRow('${pfx}${inv.id}', this)">
+        <div class="inv-row-icon">🧾</div>
+        <div class="inv-row-info">
+          <div class="inv-row-label">${inv.num}</div>
+          <div class="inv-row-sub">${inv.wf}</div>
+        </div>
+        <span class="inv-status ${inv.statusClass}" style="margin-right:18px;">${inv.status}</span>
+        <span class="inv-row-chevron">▾</span>
+      </div>
+      <div class="inv-detail-panel" id="${pfx}${inv.id}">
+        <div class="inv-detail-row"><span class="inv-detail-label">Name</span>${inv.num}</div>
+        <div class="inv-detail-row"><span class="inv-detail-label">Status</span><span class="inv-status ${inv.statusClass}">${inv.status}</span></div>
+        <div class="inv-detail-row"><span class="inv-detail-label">Assignee</span>👤 ${inv.assignee}</div>
+        <div class="inv-detail-row"><span class="inv-detail-label">Remaining</span><strong>${inv.balance}</strong></div>
+        <div class="inv-detail-action" onclick="alert('Opening invoice task…')">↗ View Invoice Task</div>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="detail-body">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <div class="detail-subheader" style="margin-bottom:0;">Invoices</div>
+        <button class="cl-action-btn" onclick="alert('Add new invoice')">＋ Add Invoice</button>
+      </div>
+
+      <div class="inv-progress-wrap" style="margin-bottom:10px;">
+        <div class="inv-progress-label">
+          <span>Total Remaining Balance</span>
+          <strong>$4,800.00 USD</strong>
+        </div>
+        <div class="inv-progress-track"><div class="inv-progress-fill"></div></div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:6px; margin-bottom:10px; position:relative;">
+        <div class="inv-search-wrap" style="flex:1;">
+          <span style="color:#CCC; font-size:12px; flex-shrink:0;">🔍</span>
+          <input class="inv-search-input" placeholder="Search invoices…" />
+        </div>
+        <div class="inv-filter-wrap">
+          <button class="inv-filter-btn" id="${pfx}inv-filter-btn" onclick="toggleInvFilter('${pfx}')">⚙</button>
+          <div class="inv-filter-dropdown" id="${pfx}inv-filter-dd">
+            <div class="inv-filter-body">
+              <div class="inv-filter-cats">
+                <div class="inv-filter-cat active" id="${pfx}ifc-workflows" onclick="switchInvFilter('${pfx}','workflows')">
+                  Workflows <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}ifc-date" onclick="switchInvFilter('${pfx}','date')">
+                  Date <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}ifc-status" onclick="switchInvFilter('${pfx}','status')">
+                  Status <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}ifc-clients" onclick="switchInvFilter('${pfx}','clients')">
+                  Clients <span class="inv-filter-cat-arrow">›</span>
+                </div>
+              </div>
+              <div class="inv-filter-opts" id="${pfx}inv-filter-opts">
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Case Workflow 3 <span class="inv-filter-opt-check">✓</span></div>
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Retaining Workflow 2 <span class="inv-filter-opt-check">✓</span></div>
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Initial Workflow 1 <span class="inv-filter-opt-check">✓</span></div>
+              </div>
+            </div>
+            <div class="inv-filter-footer">
+              <span class="inv-filter-clear" onclick="clearInvFilters('${pfx}')">✕ Clear filters</span>
+              <button class="inv-filter-search-btn" onclick="applyInvFilter('${pfx}')">Apply</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${invRows}
+      </div>
+
+      <div class="pm-card">
+        <div class="pm-card-header">
+          <div class="pm-card-title">
+            <span class="pm-card-title-icon">💳</span> Payment Method
+          </div>
+          <div class="pm-card-actions">
+            <button class="pm-card-btn edit" onclick="alert('Edit payment method')">✎ Edit</button>
+            <button class="pm-card-btn delete" onclick="alert('Delete payment method')">✕ Delete</button>
+          </div>
+        </div>
+        <div class="pm-card-body">
+          <div class="pm-card-row">
+            <span class="pm-card-label">Type</span>
+            <span class="pm-card-value">Visa</span>
+          </div>
+          <div class="pm-card-row">
+            <span class="pm-card-label">Card number</span>
+            <span class="pm-card-value">•••• •••• •••• 4242</span>
+          </div>
+          <div class="pm-card-row">
+            <span class="pm-card-label">Expiry</span>
+            <span class="pm-card-value">08 / 27</span>
+          </div>
+          <div class="pm-card-row">
+            <span class="pm-card-label">Status</span>
+            <span class="pm-card-chip">Active</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---- Invoice filter helpers ---- */
+const invFilterData = {
+  workflows: ['Case Workflow 3','Retaining Workflow 2','Initial Workflow 1'],
+  status: ['All','Failed','In Progress','Needs Generating','Paid','Payment Initiated','Payment Requested','Voided'],
+  clients: ['Main Contact 1','Associated Contact 2'],
+};
+
+function toggleInvFilter(pfx) {
+  pfx = pfx || '';
+  const dd = document.getElementById(pfx+'inv-filter-dd');
+  const btn = document.getElementById(pfx+'inv-filter-btn');
+  if (dd && btn) {
+    dd.classList.toggle('show');
+    btn.classList.toggle('active');
+  }
+}
+
+
+/* ---- Document helpers ---- */
+const docFilterData = {
+  type:     ['Retainer Agreement','Income Organizer','Client Document Checklist','Forms and Schedules'],
+  workflow: ['Case Workflow 3','Retaining Workflow 2','Initial Workflow 1'],
+  status:   ['Completed','In Progress','Not Started','In Review'],
+  clients:  ['Main Contact 1','Associated Contact 2'],
+};
+
+const docCalState = {};
+
+function toggleDoc(id, rowEl) {
+  const panel = document.getElementById(id);
+  if (!panel) return;
+  const isOpen = panel.classList.contains('show');
+  const container = rowEl.closest('.detail-body');
+  if (container) {
+    container.querySelectorAll('.doc-files-panel.show').forEach(p => p.classList.remove('show'));
+    container.querySelectorAll('.doc-item.open').forEach(r => r.classList.remove('open'));
+  }
+  if (!isOpen) { panel.classList.add('show'); rowEl.classList.add('open'); }
+}
+
+function toggleDocFilter(pfx) {
+  pfx = pfx || '';
+  const dd = document.getElementById(pfx+'doc-filter-dd');
+  const btn = document.getElementById(pfx+'doc-filter-btn');
+  if (dd && btn) { dd.classList.toggle('show'); btn.classList.toggle('active'); }
+}
+
+function switchDocFilter(pfx, cat) {
+  pfx = pfx || '';
+  ['type','workflow','date','status','clients'].forEach(c => {
+    const el = document.getElementById(pfx+'dfc-'+c);
+    if (el) el.classList.toggle('active', c === cat);
+  });
+  const opts = document.getElementById(pfx+'doc-filter-opts');
+  if (!opts) return;
+  const dd = document.getElementById(pfx+'doc-filter-dd');
+
+  if (cat === 'date') {
+    if (dd) dd.classList.add('date-mode');
+    docCalState[pfx] = docCalState[pfx] || { month: new Date().getMonth(), year: new Date().getFullYear(), start: null, end: null, quick: null };
+    opts.innerHTML = renderDocCal(pfx);
+  } else {
+    if (dd) dd.classList.remove('date-mode');
+    opts.innerHTML = (docFilterData[cat] || []).map(o =>
+      `<div class="inv-filter-opt" onclick="toggleInvOpt(this)">${o}<span class="inv-filter-opt-check">✓</span></div>`
+    ).join('');
+  }
+}
+
+function renderDocCal(pfx) {
+  pfx = pfx || '';
+  const st = docCalState[pfx] || (docCalState[pfx] = { month: new Date().getMonth(), year: new Date().getFullYear(), start: null, end: null, quick: null });
+  /* Reuse the same calendar rendering logic as invoices but targeting docCalState */
+  const days = ['S','M','T','W','T','F','S'];
+  const firstDay = new Date(st.year, st.month, 1).getDay();
+  const daysInMonth = new Date(st.year, st.month+1, 0).getDate();
+  const toKey = (y,m,d) => `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const startKey = st.start ? toKey(st.start.y, st.start.m, st.start.d) : null;
+  const endKey   = st.end   ? toKey(st.end.y,   st.end.m,   st.end.d)   : null;
+
+  let cells = '';
+  for (let i=0; i<firstDay; i++) cells += `<div class="inv-cal-cell empty"></div>`;
+  for (let d=1; d<=daysInMonth; d++) {
+    const key = toKey(st.year, st.month, d);
+    let cls = 'inv-cal-cell';
+    if (key === startKey || key === endKey) cls += ' selected';
+    else if (startKey && endKey && key > startKey && key < endKey) cls += ' in-range';
+    cells += `<div class="${cls}" onclick="docCalPick('${pfx}',${st.year},${st.month},${d})">${d}</div>`;
+  }
+
+  const label = st.start
+    ? (st.end
+      ? `${INV_MONTHS[st.start.m].slice(0,3)} ${st.start.d} – ${INV_MONTHS[st.end.m].slice(0,3)} ${st.end.d}, ${st.end.y}`
+      : `${INV_MONTHS[st.start.m].slice(0,3)} ${st.start.d}, ${st.start.y}`)
+    : 'Select a date range';
+
+  return `
+    <div class="inv-cal-quick">
+      <button class="inv-cal-quick-btn${st.quick==='week'?' active':''}" onclick="docCalQuick('${pfx}','week')">Last week</button>
+      <button class="inv-cal-quick-btn${st.quick==='month'?' active':''}" onclick="docCalQuick('${pfx}','month')">Last month</button>
+    </div>
+    <div class="inv-cal-header">
+      <button class="inv-cal-nav" onclick="docCalNav('${pfx}',-1)">‹</button>
+      <span class="inv-cal-month-label">${INV_MONTHS[st.month]} ${st.year}</span>
+      <button class="inv-cal-nav" onclick="docCalNav('${pfx}',1)">›</button>
+    </div>
+    <div class="inv-cal-grid">
+      ${days.map(d=>`<div class="inv-cal-dow">${d}</div>`).join('')}
+      ${cells}
+    </div>
+    <div class="inv-cal-range-label">${label}</div>
+  `;
+}
+
+function docCalNav(pfx, dir) {
+  pfx = pfx || '';
+  const st = docCalState[pfx];
+  st.month += dir;
+  if (st.month > 11) { st.month = 0; st.year++; }
+  if (st.month < 0)  { st.month = 11; st.year--; }
+  const opts = document.getElementById(pfx+'doc-filter-opts');
+  if (opts) opts.innerHTML = renderDocCal(pfx);
+}
+
+function docCalPick(pfx, y, m, d) {
+  pfx = pfx || '';
+  const st = docCalState[pfx];
+  st.quick = null;
+  if (!st.start || (st.start && st.end)) {
+    st.start = { y, m, d }; st.end = null;
+  } else {
+    const clickKey = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const startKey = `${st.start.y}-${String(st.start.m+1).padStart(2,'0')}-${String(st.start.d).padStart(2,'0')}`;
+    if (clickKey < startKey) { st.end = st.start; st.start = { y, m, d }; }
+    else { st.end = { y, m, d }; }
+  }
+  const opts = document.getElementById(pfx+'doc-filter-opts');
+  if (opts) opts.innerHTML = renderDocCal(pfx);
+}
+
+function docCalQuick(pfx, preset) {
+  pfx = pfx || '';
+  const st = docCalState[pfx];
+  const now = new Date();
+  st.quick = preset;
+  if (preset === 'week') {
+    const start = new Date(now); start.setDate(now.getDate() - now.getDay() - 7);
+    const end   = new Date(start); end.setDate(start.getDate() + 6);
+    st.start = { y: start.getFullYear(), m: start.getMonth(), d: start.getDate() };
+    st.end   = { y: end.getFullYear(),   m: end.getMonth(),   d: end.getDate() };
+    st.month = start.getMonth(); st.year = start.getFullYear();
+  } else if (preset === 'month') {
+    const first = new Date(now.getFullYear(), now.getMonth()-1, 1);
+    const last  = new Date(now.getFullYear(), now.getMonth(), 0);
+    st.start = { y: first.getFullYear(), m: first.getMonth(), d: first.getDate() };
+    st.end   = { y: last.getFullYear(),  m: last.getMonth(),  d: last.getDate() };
+    st.month = first.getMonth(); st.year = first.getFullYear();
+  }
+  const opts = document.getElementById(pfx+'doc-filter-opts');
+  if (opts) opts.innerHTML = renderDocCal(pfx);
+}
+
+function clearDocFilters(pfx) {
+  pfx = pfx || '';
+  document.querySelectorAll(`#${pfx}doc-filter-opts .inv-filter-opt`).forEach(o => o.classList.remove('selected'));
+  if (docCalState[pfx]) { docCalState[pfx].start = null; docCalState[pfx].end = null; docCalState[pfx].quick = null; }
+  const opts = document.getElementById(pfx+'doc-filter-opts');
+  if (opts && document.getElementById(pfx+'dfc-date') && document.getElementById(pfx+'dfc-date').classList.contains('active')) {
+    opts.innerHTML = renderDocCal(pfx);
+  }
+}
+
+function applyDocFilter(pfx) {
+  pfx = pfx || '';
+  const dd = document.getElementById(pfx+'doc-filter-dd');
+  const btn = document.getElementById(pfx+'doc-filter-btn');
+  if (dd) { dd.classList.remove('show'); dd.classList.remove('date-mode'); }
+  if (btn) btn.classList.remove('active');
+}
+
+/* ---- Invoice calendar state & helpers ---- */
+const invCalState = {};
+const INV_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function renderInvCal(pfx) {
+  pfx = pfx || '';
+  const st = invCalState[pfx];
+  const { month: m, year: y, start, end, quick } = st;
+  const firstDay = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const now = new Date();
+
+  function dateKey(yr, mo, d) { return `${yr}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+  const startKey = start ? dateKey(start.y, start.m, start.d) : null;
+  const endKey   = end   ? dateKey(end.y,   end.m,   end.d)   : null;
+
+  let gridHTML = '';
+  for (let d of ['Su','Mo','Tu','We','Th','Fr','Sa']) gridHTML += `<div class="inv-cal-day-head">${d}</div>`;
+  for (let i = 0; i < firstDay; i++) gridHTML += `<div class="inv-cal-day other-month"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dk = dateKey(y, m, d);
+    const isToday = d === now.getDate() && m === now.getMonth() && y === now.getFullYear();
+    let cls = 'inv-cal-day';
+    if (dk === startKey) cls += ' range-start';
+    else if (dk === endKey) cls += ' range-end';
+    else if (startKey && endKey && dk > startKey && dk < endKey) cls += ' in-range';
+    else if (isToday && !startKey) cls += ' today';
+    gridHTML += `<div class="${cls}" onclick="invCalPick('${pfx}',${y},${m},${d}); event.stopPropagation()">${d}</div>`;
+  }
+
+  let rangeLabel = '';
+  if (start && end) {
+    rangeLabel = `${INV_MONTHS[start.m].slice(0,3)} ${start.d} → ${INV_MONTHS[end.m].slice(0,3)} ${end.d}, ${end.y}`;
+  } else if (start) {
+    rangeLabel = `${INV_MONTHS[start.m].slice(0,3)} ${start.d} — select end date`;
+  } else {
+    rangeLabel = 'Select start date';
+  }
+
+  return `
+    <div class="inv-cal-quick">
+      <button class="inv-cal-quick-btn${quick==='week'?' active':''}" onclick="invCalQuick('${pfx}','week'); event.stopPropagation()">Last week</button>
+      <button class="inv-cal-quick-btn${quick==='month'?' active':''}" onclick="invCalQuick('${pfx}','month'); event.stopPropagation()">Last month</button>
+    </div>
+    <div class="inv-cal-range-label">${rangeLabel}</div>
+    <div class="inv-cal-wrap" style="padding-top:4px;">
+      <div class="inv-cal-header">
+        <button class="inv-cal-nav" onclick="invCalNav('${pfx}',-1); event.stopPropagation()">‹</button>
+        <span>${INV_MONTHS[m]} ${y}</span>
+        <button class="inv-cal-nav" onclick="invCalNav('${pfx}',1); event.stopPropagation()">›</button>
+      </div>
+      <div class="inv-cal-grid">${gridHTML}</div>
+    </div>
+  `;
+}
+
+function invCalNav(pfx, dir) {
+  pfx = pfx || '';
+  const st = invCalState[pfx];
+  st.month += dir;
+  if (st.month > 11) { st.month = 0; st.year++; }
+  if (st.month < 0)  { st.month = 11; st.year--; }
+  const opts = document.getElementById(pfx+'inv-filter-opts');
+  if (opts) opts.innerHTML = renderInvCal(pfx);
+}
+
+function invCalPick(pfx, y, m, d) {
+  pfx = pfx || '';
+  const st = invCalState[pfx];
+  st.quick = null;
+  if (!st.start || (st.start && st.end)) {
+    st.start = { y, m, d };
+    st.end = null;
+  } else {
+    const clickKey = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const startKey = `${st.start.y}-${String(st.start.m+1).padStart(2,'0')}-${String(st.start.d).padStart(2,'0')}`;
+    if (clickKey < startKey) { st.end = st.start; st.start = { y, m, d }; }
+    else { st.end = { y, m, d }; }
+  }
+  const opts = document.getElementById(pfx+'inv-filter-opts');
+  if (opts) opts.innerHTML = renderInvCal(pfx);
+}
+
+function invCalQuick(pfx, preset) {
+  pfx = pfx || '';
+  const st = invCalState[pfx];
+  const now = new Date();
+  st.quick = preset;
+  if (preset === 'week') {
+    const start = new Date(now); start.setDate(now.getDate() - now.getDay() - 7);
+    const end   = new Date(start); end.setDate(start.getDate() + 6);
+    st.start = { y: start.getFullYear(), m: start.getMonth(), d: start.getDate() };
+    st.end   = { y: end.getFullYear(),   m: end.getMonth(),   d: end.getDate() };
+    st.month = start.getMonth(); st.year = start.getFullYear();
+  } else if (preset === 'month') {
+    const firstOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastOfLastMonth  = new Date(now.getFullYear(), now.getMonth(), 0);
+    st.start = { y: firstOfLastMonth.getFullYear(), m: firstOfLastMonth.getMonth(), d: firstOfLastMonth.getDate() };
+    st.end   = { y: lastOfLastMonth.getFullYear(),  m: lastOfLastMonth.getMonth(),  d: lastOfLastMonth.getDate() };
+    st.month = firstOfLastMonth.getMonth(); st.year = firstOfLastMonth.getFullYear();
+  }
+  const opts = document.getElementById(pfx+'inv-filter-opts');
+  if (opts) opts.innerHTML = renderInvCal(pfx);
+}
+
+function switchInvFilter(pfx, cat) {
+  pfx = pfx || '';
+  ['workflows','date','status','clients'].forEach(c => {
+    const el = document.getElementById(pfx+'ifc-'+c);
+    if (el) el.classList.toggle('active', c === cat);
+  });
+  const opts = document.getElementById(pfx+'inv-filter-opts');
+  if (!opts) return;
+
+  if (cat === 'date') {
+    const dd = document.getElementById(pfx+'inv-filter-dd');
+    if (dd) dd.classList.add('date-mode');
+    invCalState[pfx] = invCalState[pfx] || { month: new Date().getMonth(), year: new Date().getFullYear(), start: null, end: null, quick: null };
+    opts.innerHTML = renderInvCal(pfx);
+  } else {
+    const dd = document.getElementById(pfx+'inv-filter-dd');
+    if (dd) dd.classList.remove('date-mode');
+    opts.innerHTML = (invFilterData[cat] || []).map(o =>
+      `<div class="inv-filter-opt" onclick="toggleInvOpt(this)">${o}<span class="inv-filter-opt-check">✓</span></div>`
+    ).join('');
+  }
+}
+
+function toggleInvOpt(el) {
+  el.classList.toggle('selected');
+  event.stopPropagation();
+}
+
+function clearInvFilters(pfx) {
+  pfx = pfx || '';
+  document.querySelectorAll('#'+pfx+'inv-filter-opts .inv-filter-opt').forEach(o => o.classList.remove('selected'));
+  if (invCalState[pfx]) { invCalState[pfx].start = null; invCalState[pfx].end = null; invCalState[pfx].quick = null; }
+  const opts = document.getElementById(pfx+'inv-filter-opts');
+  if (opts && document.getElementById(pfx+'ifc-date') && document.getElementById(pfx+'ifc-date').classList.contains('active')) {
+    opts.innerHTML = renderInvCal(pfx);
+  }
+}
+
+function applyInvFilter(pfx) {
+  pfx = pfx || '';
+  const dd = document.getElementById(pfx+'inv-filter-dd');
+  const btn = document.getElementById(pfx+'inv-filter-btn');
+  if (dd) dd.classList.remove('show');
+  if (btn) btn.classList.remove('active');
+}
+
+
+function toggleTaskGroup(id, headerEl) {
+  const panel = document.getElementById(id);
+  if (!panel) return;
+  const isOpen = panel.classList.contains('show');
+  panel.classList.toggle('show', !isOpen);
+  headerEl.classList.toggle('open', !isOpen);
+}
+
+function toggleInvRow(id, rowEl) {
+  const panel = document.getElementById(id);
+  if (!panel) return;
+  const isOpen = panel.classList.contains('show');
+  document.querySelectorAll('.inv-detail-panel.show').forEach(p => {
+    p.classList.remove('show');
+    if (p.previousElementSibling) p.previousElementSibling.classList.remove('open');
+  });
+  if (!isOpen) {
+    panel.classList.add('show');
+    rowEl.classList.add('open');
+  }
+}
+
+function renderPlaceholder(icon, label) {
+  return `
+    <div class="detail-placeholder">
+      <div class="detail-placeholder-icon">${icon}</div>
+      <div class="detail-placeholder-text">${label}</div>
+      <div class="detail-placeholder-sub">Content for <strong>${label}</strong> will render here</div>
+    </div>
+  `;
+}
+
+function selectNav(rowEl) {
+  document.querySelectorAll('.zone-contact .row').forEach(r => r.classList.remove('nav-active-row'));
+  rowEl.classList.add('nav-active-row');
+
+  const label = rowEl.querySelector('.row-label').textContent;
+  const icon = rowEl.querySelector('.row-icon').textContent;
+  const container = document.getElementById('detail-content');
+
+  container.className = (label === 'Overview' || label === 'Workflows' || label === 'Invoices' || label === 'Workflow Discussions' || label === 'Documents') ? '' : 'detail-placeholder';
+  container.innerHTML = getContentFor(label, icon, '');
+
+  // sync pill label
+  updatePillLabel();
+}
+
+// Close context menus & header dropdowns on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.row-context-trigger') && !e.target.closest('.context-menu')) {
+    closeAllCtx();
+  }
+  if (!e.target.closest('.inv-filter-wrap')) {
+    document.querySelectorAll('.inv-filter-dropdown.show').forEach(d => d.classList.remove('show'));
+    document.querySelectorAll('.inv-filter-btn.active').forEach(b => b.classList.remove('active'));
+  }
+  if (!e.target.closest('.dropdown-wrap') && !e.target.closest('.wf-row')) {
+    document.querySelectorAll('.zone-header-info .dropdown-panel').forEach(p => p.classList.remove('show'));
+    document.querySelectorAll('.zone-header-info .row.open').forEach(r => r.classList.remove('open'));
+  }
+});
+
+function renderDocuments(pfx) {
+  pfx = pfx || '';
+  const docFiles = `
+    <div class="doc-files-panel" id="${pfx}doc-files">
+      <div class="doc-file-row">
+        <span class="doc-file-icon">📄</span>
+        <span class="doc-file-name">doc1.pdf</span>
+        <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc1.pdf')">⬇ Download</button>
+      </div>
+      <div class="doc-file-row">
+        <span class="doc-file-icon">📄</span>
+        <span class="doc-file-name">doc2.pdf</span>
+        <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc2.pdf')">⬇ Download</button>
+      </div>
+      <div class="doc-file-row">
+        <span class="doc-file-icon">📄</span>
+        <span class="doc-file-name">doc3.pdf</span>
+        <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc3.pdf')">⬇ Download</button>
+      </div>
+    </div>
+  `;
+
+  const docItems = [
+    { icon: '📄', label: 'Retainer Agreement',        id: 'doc-ret' },
+    { icon: '📊', label: 'Income Organizer',           id: 'doc-inc' },
+    { icon: '☑️', label: 'Client Document Checklist',  id: 'doc-chk' },
+    { icon: '📋', label: 'Forms and Schedules',        id: 'doc-frm' },
+  ].map(d => `
+    <div>
+      <div class="doc-item" onclick="toggleDoc('${pfx}${d.id}', this)">
+        <span class="doc-item-icon">${d.icon}</span>
+        <span class="doc-item-name">${d.label}</span>
+        <span class="doc-item-chevron">▾</span>
+      </div>
+      <div class="doc-files-panel" id="${pfx}${d.id}">
+        <div class="doc-file-row">
+          <span class="doc-file-icon">📄</span>
+          <span class="doc-file-name">doc1.pdf</span>
+          <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc1.pdf')">⬇ Download</button>
+        </div>
+        <div class="doc-file-row">
+          <span class="doc-file-icon">📄</span>
+          <span class="doc-file-name">doc2.pdf</span>
+          <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc2.pdf')">⬇ Download</button>
+        </div>
+        <div class="doc-file-row">
+          <span class="doc-file-icon">📄</span>
+          <span class="doc-file-name">doc3.pdf</span>
+          <button class="doc-download-btn" onclick="event.stopPropagation(); alert('Downloading doc3.pdf')">⬇ Download</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="detail-body">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:4px; gap:12px;">
+        <div>
+          <div class="detail-subheader" style="margin-bottom:3px;">Documents</div>
+          <div style="font-size:11px; color:#999; line-height:1.4;">All documents associated with this contact will appear here.</div>
+        </div>
+        <button class="cl-action-btn" onclick="alert('Open ECF Manager')" style="flex-shrink:0;">📁 ECF Manager</button>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:6px; margin-bottom:10px; position:relative;">
+        <div class="inv-search-wrap" style="flex:1;">
+          <span style="color:#CCC; font-size:12px; flex-shrink:0;">🔍</span>
+          <input class="inv-search-input" placeholder="Search documents…" />
+        </div>
+        <div class="inv-filter-wrap">
+          <button class="inv-filter-btn" id="${pfx}doc-filter-btn" onclick="toggleDocFilter('${pfx}')">⚙</button>
+          <div class="inv-filter-dropdown" id="${pfx}doc-filter-dd">
+            <div class="inv-filter-body">
+              <div class="inv-filter-cats">
+                <div class="inv-filter-cat active" id="${pfx}dfc-type" onclick="switchDocFilter('${pfx}','type')">
+                  Document Type <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}dfc-workflow" onclick="switchDocFilter('${pfx}','workflow')">
+                  Workflow <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}dfc-date" onclick="switchDocFilter('${pfx}','date')">
+                  Date <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}dfc-status" onclick="switchDocFilter('${pfx}','status')">
+                  Status <span class="inv-filter-cat-arrow">›</span>
+                </div>
+                <div class="inv-filter-cat" id="${pfx}dfc-clients" onclick="switchDocFilter('${pfx}','clients')">
+                  Clients <span class="inv-filter-cat-arrow">›</span>
+                </div>
+              </div>
+              <div class="inv-filter-opts" id="${pfx}doc-filter-opts">
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Retainer Agreement <span class="inv-filter-opt-check">✓</span></div>
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Income Organizer <span class="inv-filter-opt-check">✓</span></div>
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Client Document Checklist <span class="inv-filter-opt-check">✓</span></div>
+                <div class="inv-filter-opt" onclick="toggleInvOpt(this)">Forms and Schedules <span class="inv-filter-opt-check">✓</span></div>
+              </div>
+            </div>
+            <div class="inv-filter-footer">
+              <span class="inv-filter-clear" onclick="clearDocFilters('${pfx}')">✕ Clear filters</span>
+              <button class="inv-filter-search-btn" onclick="applyDocFilter('${pfx}')">Apply</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${docItems}
+      </div>
+
+      <div class="doc-generate-card" onclick="alert('Generate case documents')">
+        <span class="doc-generate-icon">✨</span>
+        <div>
+          <div class="doc-generate-title">Generate Case Documents</div>
+          <div class="doc-generate-sub">Automatically generate documents based on this contact's case information.</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
+
+function renderWorkflowDiscussions(pfx) {
+  pfx = pfx || '';
+  return `
+    <div class="chat-body">
+      <div class="chat-header">
+        <div class="detail-subheader" style="margin-bottom:8px;">Workflow Discussions</div>
+        <div style="position:relative; display:inline-block;">
+          <button class="cl-action-btn" onclick="event.stopPropagation(); this.nextElementSibling.classList.toggle('show')" style="gap:5px;">
+            <span id="${pfx}chat-wf-label">Case Workflow 3</span> ▾
+          </button>
+          <div class="dropdown-panel" id="${pfx}chat-wf-dd" style="top:calc(100% + 4px); left:0; min-width:180px;">
+            <div class="dd-item" onclick="event.stopPropagation(); document.getElementById('${pfx}chat-wf-label').textContent='Case Workflow 3'; this.closest('.dropdown-panel').classList.remove('show')"><span class="dd-icon">🔀</span> Case Workflow 3</div>
+            <div class="dd-item" onclick="event.stopPropagation(); document.getElementById('${pfx}chat-wf-label').textContent='Retaining Workflow 2'; this.closest('.dropdown-panel').classList.remove('show')"><span class="dd-icon">🔀</span> Retaining Workflow 2</div>
+            <div class="dd-item" onclick="event.stopPropagation(); document.getElementById('${pfx}chat-wf-label').textContent='Initial Workflow 1'; this.closest('.dropdown-panel').classList.remove('show')"><span class="dd-icon">🔀</span> Initial Workflow 1</div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-messages">
+
+        <div class="chat-divider">Today</div>
+
+        <div class="chat-msg incoming">
+          <div class="chat-msg-meta">Sarah (Paralegal)</div>
+          <div class="chat-bubble">Hi Marcus, just checking in — we still need your signed retainer before we can move Case Workflow 3 forward. Can you get that over by end of day?</div>
+          <div class="chat-msg-time">9:14 AM</div>
+        </div>
+
+        <div class="chat-msg outgoing">
+          <div class="chat-msg-meta">You</div>
+          <div class="chat-bubble">Hi Sarah, yes I'll get that done this morning. Quick question — does the e-signature cover the retainer or do I need to print and scan?</div>
+          <div class="chat-msg-time">9:31 AM</div>
+        </div>
+
+        <div class="chat-msg incoming">
+          <div class="chat-msg-meta">Sarah (Paralegal)</div>
+          <div class="chat-bubble">E-signature is totally fine! You should have received a DocuSign link in your email yesterday. Let me know if you can't find it and I'll resend.</div>
+          <div class="chat-msg-time">9:33 AM</div>
+        </div>
+
+        <div class="chat-msg outgoing">
+          <div class="chat-msg-meta">You</div>
+          <div class="chat-bubble">Found it, signing now. Also — the credit report pull request in the In Progress tasks, is that something I need to initiate or will your team handle it?</div>
+          <div class="chat-msg-time">9:47 AM</div>
+        </div>
+
+        <div class="chat-msg incoming">
+          <div class="chat-msg-meta">Sarah (Paralegal)</div>
+          <div class="chat-bubble">We handle the credit report pull on our end, no action needed from you. Once your retainer is signed we can unlock that step and it should process within 24 hours. 👍</div>
+          <div class="chat-msg-time">9:50 AM</div>
+        </div>
+
+        <div class="chat-msg outgoing">
+          <div class="chat-msg-meta">You</div>
+          <div class="chat-bubble">Perfect. Retainer signed and submitted. Anything else needed from me right now?</div>
+          <div class="chat-msg-time">10:02 AM</div>
+        </div>
+
+        <div class="chat-msg incoming">
+          <div class="chat-msg-meta">Sarah (Paralegal)</div>
+          <div class="chat-bubble">That's all for now — we'll reach out once we're moving into the Petition Preparation stage. Should be within the next couple of days.</div>
+          <div class="chat-msg-time">10:05 AM</div>
+        </div>
+
+      </div>
+      <div class="chat-input-area">
+        <textarea class="chat-input" placeholder="Write a message…" rows="1" onInput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"></textarea>
+        <button class="chat-send-btn" onclick="alert('Send message')">➤</button>
+      </div>
+    </div>
+  `;
+}
+
+
+document.addEventListener('DOMContentLoaded', () => {
+  const firstNav = document.querySelector('.zone-contact .row.nav-active-row');
+  if (firstNav) selectNav(firstNav);
+});
+
+  function switchWfrView(view) {
+    document.getElementById('wfr-table-view').style.display = view === 'table' ? '' : 'none';
+    document.getElementById('wfr-task-view').style.display  = view === 'task'  ? '' : 'none';
+    document.getElementById('wfr-btn-table').classList.toggle('active', view === 'table');
+    document.getElementById('wfr-btn-task').classList.toggle('active',  view === 'task');
+  }
+
+  function toggleCustomiseColumns(e) {
+    e.stopPropagation();
+    const dd = document.getElementById('cc-dropdown');
+    dd.classList.toggle('show');
+    if (dd.classList.contains('show')) {
+      setTimeout(() => document.addEventListener('click', closeCcOnOutsideClick), 0);
+    }
+  }
+  function closeCcOnOutsideClick(e) {
+    const dd = document.getElementById('cc-dropdown');
+    if (!dd.contains(e.target)) {
+      dd.classList.remove('show');
+      document.removeEventListener('click', closeCcOnOutsideClick);
+    }
+  }
+  function closeCustomiseColumns() {
+    document.getElementById('cc-dropdown').classList.remove('show');
+    document.removeEventListener('click', closeCcOnOutsideClick);
+  }
+  function toggleCcRow(checkbox) {
+    const row = checkbox.closest('.cc-row');
+    const isChecked = checkbox.checked;
+    const shownList  = document.getElementById('cc-shown-list');
+    const hiddenList = document.getElementById('cc-hidden-list');
+    if (isChecked) { shownList.appendChild(row); } else { hiddenList.appendChild(row); }
+  }
+
+</script>
+
+
+</body></html>
